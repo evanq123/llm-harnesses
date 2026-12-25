@@ -20,10 +20,23 @@ fn pi_isolates_home_embeds_extensions_and_respects_cloud_opt_in() {
         ..Default::default()
     };
 
-    configure(&home, std::slice::from_ref(&m), &ep, &CloudPolicy::default(), &paths).unwrap();
+    configure(&home, std::slice::from_ref(&m), &ep, &CloudPolicy::default(), &paths, true).unwrap();
     assert!(home.join("extensions/approve-for-me.ts").is_file());
     assert!(home.join("extensions/approve-for-me/config.json").is_file());
     assert_eq!(native_selection(&home).as_deref(), Some("llama3.3"));
+
+    // Opting out of bundled extensions skips writing approve-for-me.ts.
+    let home_no_ext = tmp.path().join("pi-no-ext");
+    configure(
+        &home_no_ext,
+        std::slice::from_ref(&m),
+        &ep,
+        &CloudPolicy::default(),
+        &paths,
+        false,
+    )
+    .unwrap();
+    assert!(!home_no_ext.join("extensions/approve-for-me.ts").exists());
 
     // Opt in to all cloud providers: PI_OFFLINE is omitted, cloud keys pass through.
     let all_cloud = CloudPolicy::resolve(

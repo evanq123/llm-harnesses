@@ -408,7 +408,7 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
     let bin = current_binary(&ctx.paths.install_root(HARNESS_NAME), HARNESS_NAME)?;
     let node = which("node").ok_or_else(|| Error::msg("Node.js is required to run DSH"))?;
 
-    let mut passthrough = ctx.flags.passthrough.clone();
+    let passthrough = ctx.flags.passthrough.clone();
     let is_dump = passthrough
         .iter()
         .any(|a| matches!(a.as_str(), "--dump-config" | "--dump-default-config" | "--dump-config-schema"));
@@ -417,10 +417,6 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
         let mut node_args = vec![bin.display().to_string()];
         node_args.extend(passthrough);
         return exec_replace(&node, &node_args, &env);
-    }
-
-    if passthrough.is_empty() || passthrough == ["."] {
-        passthrough = vec!["web".into()];
     }
 
     let auth = resolve_auth(&ctx.endpoint, &ctx.paths)?;

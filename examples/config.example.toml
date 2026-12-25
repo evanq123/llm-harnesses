@@ -57,6 +57,8 @@ providers = []         # e.g. ["openai", "anthropic", "gemini", "openrouter", "x
 # mode = "allowlist"
 # providers = ["openai", "gemini"]
 #
+# [harnesses.pi]
+# sync_extensions = true   # enabled by default; set false to disable auto-syncing approve-for-me
 # [harnesses.pi.cloud]
 # mode = "all"
 

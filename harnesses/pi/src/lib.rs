@@ -73,9 +73,12 @@ pub fn configure(
     endpoint: &EndpointConfig,
     cloud: &CloudPolicy,
     paths: &HarnessPaths,
+    sync_bundled_extensions: bool,
 ) -> Result<()> {
     ensure_private_dir(home)?;
-    sync_extensions(home)?;
+    if sync_bundled_extensions {
+        sync_extensions(home)?;
+    }
 
     let mut entries = Vec::with_capacity(models.len());
     for m in models {
@@ -341,8 +344,14 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
 
     let mut passthrough = ctx.flags.passthrough.clone();
     if !is_meta_flag(&passthrough) {
+        let sync_ext = ctx
+            .config
+            .harnesses
+            .get(HARNESS_NAME)
+            .and_then(|h| h.sync_extensions)
+            .unwrap_or(true);
         let mut models = ctx.discover(true)?.generation_models();
-        configure(&home, &models, &ctx.endpoint, &ctx.cloud, &ctx.paths)?;
+        configure(&home, &models, &ctx.endpoint, &ctx.cloud, &ctx.paths, sync_ext)?;
         if ctx.flags.pick_model {
             let sel = select_model(
                 &mut models,

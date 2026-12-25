@@ -234,6 +234,9 @@ pub struct HarnessOverrideConfig {
     pub python_version: Option<String>,
     #[serde(default)]
     pub node_bin: Option<String>,
+    /// Whether to auto-sync bundled harness extensions (e.g. Pi's `approve-for-me`). Defaults to `true`.
+    #[serde(default)]
+    pub sync_extensions: Option<bool>,
     #[serde(default)]
     pub extra_env: BTreeMap<String, String>,
 }

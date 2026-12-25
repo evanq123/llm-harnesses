@@ -494,17 +494,6 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
     )?;
 
     let mut final_args = Vec::new();
-    let skip_no_daemon = matches!(
-        ctx.flags.passthrough.first().map(|s| s.as_str()),
-        Some("agents" | "queue" | "app-server")
-    ) || ctx
-        .flags
-        .passthrough
-        .iter()
-        .any(|a| a == "--no-daemon" || a == "--remote" || a.starts_with("--remote="));
-    if !skip_no_daemon {
-        final_args.push("--no-daemon".into());
-    }
     if ctx.flags.model.is_some() || ctx.flags.pick_model {
         final_args.push("--model".into());
         final_args.push(selected);
