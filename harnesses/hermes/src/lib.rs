@@ -250,14 +250,9 @@ pub fn build_env(
         inherited,
         cloud,
         paths,
-        &["HERMES_", "CUSTOM_BASE_URL", "CUSTOM_API_KEY", "CODEX_"],
+        &["HERMES_", "CUSTOM_BASE_URL", "CUSTOM_API_KEY"],
     )?;
     env.insert("HERMES_HOME".into(), home.display().to_string());
-    // Isolate nested codex-oauth state from user's official ~/.codex.
-    env.insert(
-        "CODEX_HOME".into(),
-        home.join("codex-isolated").display().to_string(),
-    );
     if let Some(sd) = state_dir {
         env.insert("HERMES_INSTALL_STATE_DIR".into(), sd.display().to_string());
     }

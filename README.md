@@ -85,7 +85,7 @@ Each harness uses its standard home directory so your existing configs, extensio
 | `omp` | `~/.omp/agent` | Native Oh My Pi dir (separate from `~/.pi/agent`) |
 | `qwencode` / `qwen` | `~/.qwen` | Native Qwen Code dir (`QWEN_HOME`) |
 | `dsh` / `dsh-web` | `~/.dsh` | Native DeepSeek Harness dir (`DSH_HOME`) |
-| `hermes` | `~/.hermes` | Native Hermes dir (with nested isolated `CODEX_HOME`) |
+| `hermes` | `~/.hermes` | Native Hermes dir (`HERMES_HOME`) |
 | `vibe` / `vibe-acp` | `~/.vibe` | Native Mistral Vibe dir (`VIBE_HOME`) |
 
 Versioned upstream binaries live under the platform data dir (`~/.local/share/llm-harnesses/installations/<harness>` on Linux, `~/Library/Application Support/llm-harnesses/installations/<harness>` on macOS, `%LOCALAPPDATA%\llm-harnesses\installations\<harness>` on Windows). Set `LLM_HARNESS_HOME=/path` at any time if you want fully portable, self-contained homes for all harnesses.
