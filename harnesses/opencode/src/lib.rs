@@ -55,9 +55,8 @@ pub fn configure(
     plugin_dir: &Path,
     catalog_file_override: Option<&Path>,
 ) -> Result<PathBuf> {
-    let cfg_dir = home.join("config/opencode");
-    ensure_private_dir(&cfg_dir)?;
-    let cfg_path = cfg_dir.join("opencode.json");
+    ensure_private_dir(home)?;
+    let cfg_path = home.join("opencode.json");
     let mut data: Value = if cfg_path.is_file() {
         serde_json::from_str(&fs::read_to_string(&cfg_path)?).unwrap_or_else(|_| json!({}))
     } else {
@@ -115,16 +114,19 @@ pub fn build_env(
     paths: &HarnessPaths,
     inline_config: Option<&Value>,
 ) -> Result<BTreeMap<String, String>> {
-    ensure_private_dir(&home.join("config"))?;
-    ensure_private_dir(&home.join("data"))?;
-    ensure_private_dir(&home.join("state"))?;
-    ensure_private_dir(&home.join("cache"))?;
-
     let mut env = build_private_env(HARNESS_NAME, inherited, cloud, paths, &[])?;
-    env.insert("XDG_CONFIG_HOME".into(), home.join("config").display().to_string());
-    env.insert("XDG_DATA_HOME".into(), home.join("data").display().to_string());
-    env.insert("XDG_STATE_HOME".into(), home.join("state").display().to_string());
-    env.insert("XDG_CACHE_HOME".into(), home.join("cache").display().to_string());
+    // In portable/test mode (LLM_HARNESS_HOME), isolate XDG dirs under `home`.
+    // In default user mode, preserve OpenCode 2's native ~/.config/opencode & XDG dirs.
+    if paths.isolated_homes {
+        ensure_private_dir(&home.join("config"))?;
+        ensure_private_dir(&home.join("data"))?;
+        ensure_private_dir(&home.join("state"))?;
+        ensure_private_dir(&home.join("cache"))?;
+        env.insert("XDG_CONFIG_HOME".into(), home.join("config").display().to_string());
+        env.insert("XDG_DATA_HOME".into(), home.join("data").display().to_string());
+        env.insert("XDG_STATE_HOME".into(), home.join("state").display().to_string());
+        env.insert("XDG_CACHE_HOME".into(), home.join("cache").display().to_string());
+    }
     env.insert("OPENCODE_CONFIG".into(), config_file.display().to_string());
     if cloud.is_local_only() {
         env.insert("OPENCODE_AUTH_CONTENT".into(), "{}".into());
@@ -198,6 +200,7 @@ fn validate_candidate(binary: &Path, paths: &HarnessPaths) -> Result<()> {
         "model": "llm/fixture-model",
         "agents": {"title": {"model": "llm/fixture-model"}}
     });
+    let fixture_paths = HarnessPaths::from_root(tmp.path());
     let env = build_env(
         &current_env(),
         &home,
@@ -205,7 +208,7 @@ fn validate_candidate(binary: &Path, paths: &HarnessPaths) -> Result<()> {
         &ep,
         "fixture-not-a-secret",
         &CloudPolicy::default(),
-        paths,
+        &fixture_paths,
         Some(&inline),
     )?;
 

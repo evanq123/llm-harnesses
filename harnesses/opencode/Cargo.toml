@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Isolated, endpoint-agnostic OpenCode 2 harness with native v2 binary installer and embedded provider plugin"
+default-run = "opencode"
 
 [[bin]]
 name = "opencode"

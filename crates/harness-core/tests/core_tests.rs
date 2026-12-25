@@ -168,7 +168,50 @@ fn cloud_policy_local_by_default_and_opt_in_allowlist_or_all() {
 }
 
 #[test]
-fn isolated_homes_are_consistent_and_separate() {
+fn harness_homes_use_native_defaults_and_dedicated_openclaude_opencodex_dirs() {
+    let fake_home = std::path::Path::new("/example/user");
+    assert_eq!(
+        HarnessPaths::default_harness_home_for(fake_home, "openclaude"),
+        fake_home.join(".openclaude")
+    );
+    assert_eq!(
+        HarnessPaths::default_harness_home_for(fake_home, "opencodex"),
+        fake_home.join(".opencodex")
+    );
+    assert_eq!(
+        HarnessPaths::default_harness_home_for(fake_home, "omp"),
+        fake_home.join(".omp/agent")
+    );
+    assert_eq!(
+        HarnessPaths::default_harness_home_for(fake_home, "qwencode"),
+        fake_home.join(".qwen")
+    );
+    assert_eq!(
+        HarnessPaths::default_harness_home_for(fake_home, "dsh"),
+        fake_home.join(".dsh")
+    );
+    assert_eq!(
+        HarnessPaths::default_harness_home_for(fake_home, "hermes"),
+        fake_home.join(".hermes")
+    );
+    assert_eq!(
+        HarnessPaths::default_harness_home_for(fake_home, "vibe"),
+        fake_home.join(".vibe")
+    );
+    if std::env::var_os("PI_CODING_AGENT_DIR").is_none() {
+        assert_eq!(
+            HarnessPaths::default_harness_home_for(fake_home, "pi"),
+            fake_home.join(".pi/agent")
+        );
+    }
+    if std::env::var_os("XDG_CONFIG_HOME").is_none() {
+        assert_eq!(
+            HarnessPaths::default_harness_home_for(fake_home, "opencode"),
+            fake_home.join(".config/opencode")
+        );
+    }
+
+    // Portable/test mode (LLM_HARNESS_HOME / from_root) isolates all homes under data/homes/.
     let tmp = tempfile::tempdir().unwrap();
     let paths = HarnessPaths::from_root(tmp.path());
     for name in [
@@ -182,10 +225,11 @@ fn isolated_homes_are_consistent_and_separate() {
         "hermes",
         "vibe",
     ] {
-        let h = paths.harness_home(name);
-        assert_eq!(h, tmp.path().join("data").join("homes").join(name));
+        assert_eq!(
+            paths.harness_home(name),
+            tmp.path().join("data").join("homes").join(name)
+        );
     }
-    assert_ne!(paths.harness_home("openclaude"), paths.harness_home("opencodex"));
 }
 
 #[test]

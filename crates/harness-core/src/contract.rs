@@ -206,7 +206,7 @@ pub fn handle_common_subcommand(
                 "installed": receipt.is_some(),
                 "version": receipt.as_ref().map(|r| &r.version),
                 "binary": bin.map(|p| p.display().to_string()),
-                "isolated_home": paths.harness_home(harness).display().to_string(),
+                "home": paths.harness_home(harness).display().to_string(),
                 "config_file": paths.config_file().display().to_string(),
                 "endpoint": {
                     "name": ep.name,

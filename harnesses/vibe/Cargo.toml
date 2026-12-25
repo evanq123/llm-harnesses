@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Isolated, cross-platform, endpoint-agnostic Mistral Vibe harness with vibe-acp support"
+default-run = "vibe"
 
 [[bin]]
 name = "vibe"

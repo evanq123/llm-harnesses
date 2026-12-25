@@ -72,24 +72,23 @@ openclaude config init   # or: llm-harnesses config init
 
 See [`examples/config.example.toml`](examples/config.example.toml) for named endpoints, keyless/env/file auth, model capability overrides (glob patterns), and opt-in cloud providers.
 
-## Consistent Isolation (Zero Conflicts with Official Tools)
+## Home Directories (Native Defaults + Isolated OpenClaude & OpenCodex)
 
-Every harness stores its state in its own isolated home directory under the platform data dir (Linux `~/.local/share/llm-harnesses`, macOS `~/Library/Application Support/llm-harnesses`, Windows `%LOCALAPPDATA%\llm-harnesses`, or override via `LLM_HARNESS_HOME`):
+Each harness uses its standard home directory so your existing configs, extensions, and sessions work seamlessly — **except `openclaude` and `opencodex`**, which use dedicated directories so they never conflict with official `~/.claude` or `~/.codex` installations:
 
-```text
-<DATA_DIR>/
-├── installations/<harness>/   # Versioned immutable installs + atomic state.json
-└── homes/
-    ├── openclaude/            # CLAUDE_CONFIG_DIR   (separate from ~/.claude)
-    ├── opencodex/             # CODEX_HOME          (separate from ~/.codex)
-    ├── opencode/              # XDG_*_HOME          (separate from ~/.config/opencode)
-    ├── qwencode/              # QWEN_HOME
-    ├── pi/                    # PI_CODING_AGENT_DIR (separate from ~/.pi/agent)
-    ├── omp/                   # PI_CODING_AGENT_DIR (separate from pi)
-    ├── dsh/                   # DSH_HOME
-    ├── hermes/                # HERMES_HOME + isolated CODEX_HOME
-    └── vibe/                  # VIBE_HOME
-```
+| Harness | Default Home / Config Path | Notes |
+|---|---|---|
+| `openclaude` | `~/.openclaude` | Dedicated `CLAUDE_CONFIG_DIR` (never touches `~/.claude`) |
+| `opencodex` | `~/.opencodex` | Dedicated `CODEX_HOME` (never touches `~/.codex`) |
+| `opencode` / `opencode2` | `~/.config/opencode` | Native OpenCode 2 config (`$XDG_CONFIG_HOME/opencode`) |
+| `pi` | `~/.pi/agent` | Native Pi dir (respects `$PI_CODING_AGENT_DIR`) |
+| `omp` | `~/.omp/agent` | Native Oh My Pi dir (separate from `~/.pi/agent`) |
+| `qwencode` / `qwen` | `~/.qwen` | Native Qwen Code dir (`QWEN_HOME`) |
+| `dsh` / `dsh-web` | `~/.dsh` | Native DeepSeek Harness dir (`DSH_HOME`) |
+| `hermes` | `~/.hermes` | Native Hermes dir (with nested isolated `CODEX_HOME`) |
+| `vibe` / `vibe-acp` | `~/.vibe` | Native Mistral Vibe dir (`VIBE_HOME`) |
+
+Versioned upstream binaries live under the platform data dir (`~/.local/share/llm-harnesses/installations/<harness>` on Linux, `~/Library/Application Support/llm-harnesses/installations/<harness>` on macOS, `%LOCALAPPDATA%\llm-harnesses\installations\<harness>` on Windows). Set `LLM_HARNESS_HOME=/path` at any time if you want fully portable, self-contained homes for all harnesses.
 
 ## Opt-In Cloud Providers (Local-Only by Default)
 
