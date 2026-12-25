@@ -67,6 +67,92 @@ const ACP_PATCHES: &[(&str, &str, &str)] = &[
         "export function supportedEffortLevels(model) {\n    return model?.supportsEffort ? [...(model.supportedEffortLevels ?? [])] : [];\n}",
         "export function supportedEffortLevels(model) {\n    const routes = process.env.LLM_CHAT_EFFORTS ? JSON.parse(process.env.LLM_CHAT_EFFORTS) : null;\n    const route = model?.value ? routes?.[model.value] : undefined;\n    if (route && Array.isArray(route.levels) && route.levels.length) return [...route.levels];\n    return model?.supportsEffort ? [...(model.supportedEffortLevels ?? [])] : [];\n}",
     ),
+    (
+        "claude-agent-acp/dist/streamed-text.js",
+        r#"export function unstreamedRemainder(message, streamedBlocks, streamedMessageId) {
+    const delivered = streamedBlocks.filter((block) => block.heldSince === undefined);
+    const kept = [];
+    let streamPos = 0;
+    for (const item of message.content) {
+        if (item.type !== "text" && item.type !== "thinking") {
+            kept.push(item);
+            continue;
+        }
+        const block = item;
+        const full = (item.type === "text" ? block.text : block.thinking) ?? "";
+        // Empty assembled blocks carry nothing: drop them.
+        if (full.length === 0)
+            continue;
+        // A streamed block of the same type whose text is a prefix of this one,
+        // or that this one rewrites, was already delivered, at least partly.
+        const streamed = delivered[streamPos];
+        const extendsStreamed = streamed && full.startsWith(streamed.text);
+        const sameMessage = message.id && message.id === streamedMessageId;
+        if (streamed?.type === item.type && (extendsStreamed || sameMessage)) {
+            streamPos++;
+            const remainder = extendsStreamed ? full.slice(streamed.text.length) : "";
+            if (remainder.length === 0)
+                continue;
+            kept.push({ ...item, [item.type === "text" ? "text" : "thinking"]: remainder });
+            continue;
+        }
+        kept.push(item);
+    }
+    return kept;
+}"#,
+        r#"export function unstreamedRemainder(message, streamedBlocks, streamedMessageId) {
+    const delivered = streamedBlocks.filter((block) => block.heldSince === undefined);
+    const kept = [];
+    const consumed = new Set();
+    const sameMessage = Boolean(message.id && message.id === streamedMessageId);
+    for (const item of message.content) {
+        if (item.type !== "text" && item.type !== "thinking") {
+            kept.push(item);
+            continue;
+        }
+        const block = item;
+        const full = (item.type === "text" ? block.text : block.thinking) ?? "";
+        // Empty assembled blocks carry nothing: drop them.
+        if (full.length === 0)
+            continue;
+        // A streamed block of the same type whose text is a prefix of this one,
+        // or that this one rewrites, was already delivered, at least partly.
+        const streamed = delivered.find((candidate) => !consumed.has(candidate) &&
+            candidate.type === item.type &&
+            (full.startsWith(candidate.text) || sameMessage));
+        if (streamed) {
+            consumed.add(streamed);
+            const extendsStreamed = full.startsWith(streamed.text);
+            const remainder = extendsStreamed ? full.slice(streamed.text.length) : "";
+            if (remainder.length === 0)
+                continue;
+            kept.push({ ...item, [item.type === "text" ? "text" : "thinking"]: remainder });
+            continue;
+        }
+        const held = streamedBlocks.find((candidate) => candidate.heldSince !== undefined &&
+            !consumed.has(candidate) &&
+            candidate.type === item.type);
+        if (held)
+            consumed.add(held);
+        kept.push(item);
+    }
+    for (let index = streamedBlocks.length - 1; index >= 0; index--) {
+        if (consumed.has(streamedBlocks[index]))
+            streamedBlocks.splice(index, 1);
+    }
+    return kept;
+}"#,
+    ),
+    (
+        "claude-agent-acp/dist/v1/acp-agent.js",
+        "                            const streamed = streamedBlocksOf(message.parent_tool_use_id);\n                            content = unstreamedRemainder(message.message, streamed, currentStreamMessageId);\n                            streamed.length = 0;\n                            droppedStreams.delete(message.parent_tool_use_id ?? \"\");",
+        "                            const streamed = streamedBlocksOf(message.parent_tool_use_id);\n                            content = unstreamedRemainder(message.message, streamed, currentStreamMessageId);\n                            droppedStreams.delete(message.parent_tool_use_id ?? \"\");",
+    ),
+    (
+        "claude-agent-acp/dist/v2/stream.js",
+        "        if (ownText)\n            this.streamedBlocks.length = 0;",
+        "        if (!ownText)\n            this.streamedBlocks.length = 0;",
+    ),
 ];
 
 /// Materialize the embedded Claude Code router plugin into `<data_dir>/assets/openclaude/router`.
@@ -441,6 +527,27 @@ pub fn install(paths: &HarnessPaths, _cfg: &WorkspaceConfig) -> Result<()> {
     Ok(())
 }
 
+pub fn apply_acp_patches(acp_pkg_root: &Path) -> Result<()> {
+    for (rel, before, after) in ACP_PATCHES {
+        let target = acp_pkg_root.join(rel);
+        if !target.is_file() {
+            return Err(Error::msg(format!(
+                "Expected ACP patch target not found: {}",
+                target.display()
+            )));
+        }
+        let code = fs::read_to_string(&target)?;
+        let count = code.matches(before).count();
+        if count != 1 {
+            return Err(Error::msg(format!(
+                "ACP patch anchor in {rel} matched {count} times (expected 1)"
+            )));
+        }
+        fs::write(&target, code.replacen(before, after, 1))?;
+    }
+    Ok(())
+}
+
 /// Install and patch the optional `@agentclientprotocol/claude-agent-acp` Node adapter.
 pub fn install_acp(paths: &HarnessPaths) -> Result<PathBuf> {
     let _lock = FileLock::acquire(&paths.lock_file("install-openclaude-acp"))?;
@@ -481,18 +588,7 @@ pub fn install_acp(paths: &HarnessPaths) -> Result<PathBuf> {
         return Err(Error::msg("Failed to install @agentclientprotocol/claude-agent-acp"));
     }
 
-    for (rel, before, after) in ACP_PATCHES {
-        let target = staging
-            .path()
-            .join("node_modules/@agentclientprotocol")
-            .join(rel);
-        if target.is_file() {
-            let code = fs::read_to_string(&target)?;
-            if code.matches(before).count() == 1 {
-                fs::write(&target, code.replacen(before, after, 1))?;
-            }
-        }
-    }
+    apply_acp_patches(&staging.path().join("node_modules/@agentclientprotocol"))?;
 
     let persisted = staging.keep();
     fs::rename(&persisted, &release_dir)?;

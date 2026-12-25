@@ -135,7 +135,7 @@ All 9 harnesses launch **unmodified upstream releases** (zero source forks, zero
     - A live status line showing active model, reasoning effort, context window usage (`%`), generation tok/s, prefill tok/s, and total input/output tokens.
   - Populates Claude Code's native `modelPicker` (`settings.json`) with discovered models and configurable `behavesAs` profiles (via `[[model_overrides]] claude_profile = "..."`).
   - Configurable endpoint compatibility flags (`[endpoints.<name>.compat]`): `prompt_caching`, `tool_search`, `auto_mode_server`, and `disable_client_timeouts`.
-  - Optional `--acp` mode installs `@agentclientprotocol/claude-agent-acp` (`openclaude acp-install`) with small JS patches to disable extra title-generation calls and report true local context windows and effort tiers.
+  - Optional `--acp` mode installs `@agentclientprotocol/claude-agent-acp` (`openclaude acp-install`) with small JS patches to disable extra title-generation calls, report true local context windows and effort tiers, and preserve streamed-block tracking across split consolidated `assistant` frames (preventing duplicate assistant text in ACP chat UIs such as Orca when messages include tool calls).
 
 - **`opencodex` (OpenAI Codex CLI)**
   - Uses dedicated `~/.opencodex` (`CODEX_HOME`) so it never touches official `~/.codex`.
