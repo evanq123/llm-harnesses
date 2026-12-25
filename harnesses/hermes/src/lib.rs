@@ -366,8 +366,7 @@ pub fn install(paths: &HarnessPaths, cfg: &WorkspaceConfig) -> Result<()> {
     let py_ver = cfg
         .harnesses
         .get(HARNESS_NAME)
-        .and_then(|h| h.python_version.as_deref())
-        .unwrap_or("3.12");
+        .and_then(|h| h.python_version.as_deref());
 
     let res = (|| -> Result<()> {
         println!("Cloning Hermes {tag}...");
@@ -386,13 +385,19 @@ pub fn install(paths: &HarnessPaths, cfg: &WorkspaceConfig) -> Result<()> {
             return Err(Error::msg("git clone of hermes-agent failed"));
         }
 
-        println!("Syncing Hermes Python ({py_ver}) environment via uv...");
-        let sync = Command::new(&uv)
-            .args(["sync", "--frozen", "--no-dev", "--python", py_ver, "--extra", "all"])
+        println!(
+            "Syncing Hermes Python ({}) environment via uv...",
+            py_ver.unwrap_or("upstream default")
+        );
+        let mut sync_cmd = Command::new(&uv);
+        sync_cmd
+            .args(["sync", "--frozen", "--no-dev", "--extra", "all"])
             .current_dir(&repo_dir)
-            .env("UV_PROJECT_ENVIRONMENT", &venv_dir)
-            .env("UV_PYTHON", py_ver)
-            .status()?;
+            .env("UV_PROJECT_ENVIRONMENT", &venv_dir);
+        if let Some(ver) = py_ver {
+            sync_cmd.args(["--python", ver]).env("UV_PYTHON", ver);
+        }
+        let sync = sync_cmd.status()?;
         if !sync.success() {
             return Err(Error::msg("uv sync for hermes-agent failed"));
         }

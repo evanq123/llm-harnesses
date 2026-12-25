@@ -2,6 +2,6 @@
   "name": "opencodex-acp-adapter",
   "private": true,
   "dependencies": {
-    "@agentclientprotocol/codex-acp": "0.17.0"
+    "@agentclientprotocol/codex-acp": "2.17.0"
   }
 }
