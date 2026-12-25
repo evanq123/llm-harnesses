@@ -1,0 +1,10 @@
+/target/
+.venv/
+.runtime/
+checkouts/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+config/*.local.json
+

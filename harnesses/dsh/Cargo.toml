@@ -1,0 +1,21 @@
+[package]
+name = "dsh-harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Isolated, endpoint-agnostic DeepSeek Harness (dsh) launcher and installer"
+
+[[bin]]
+name = "dsh"
+path = "src/main.rs"
+
+[[bin]]
+name = "dsh-web"
+path = "src/bin/dsh_web.rs"
+
+[dependencies]
+harness-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+tempfile.workspace = true

@@ -1,0 +1,24 @@
+[package]
+name = "llm-harnesses"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Umbrella CLI for managing isolated, endpoint-agnostic LLM coding harnesses"
+
+[[bin]]
+name = "llm-harnesses"
+path = "src/main.rs"
+
+[dependencies]
+harness-core.workspace = true
+openclaude-harness = { path = "../harnesses/openclaude" }
+opencodex-harness = { path = "../harnesses/opencodex" }
+opencode-harness = { path = "../harnesses/opencode" }
+qwencode-harness = { path = "../harnesses/qwencode" }
+pi-harness = { path = "../harnesses/pi" }
+omp-harness = { path = "../harnesses/omp" }
+dsh-harness = { path = "../harnesses/dsh" }
+hermes-harness = { path = "../harnesses/hermes" }
+vibe-harness = { path = "../harnesses/vibe" }
+serde_json.workspace = true
+toml.workspace = true

@@ -1,0 +1,67 @@
+name: CI & Cross-Platform Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace
+
+  release-binaries:
+    name: Build (${{ matrix.target }})
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            ext: ""
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            ext: ""
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            ext: ""
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            ext: ""
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            ext: ".exe"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build --release --workspace --target ${{ matrix.target }}
+      - name: Package standalone per-harness binaries
+        shell: bash
+        run: |
+          mkdir -p dist
+          BINS=(llm-harnesses openclaude opencodex opencode opencode2 qwencode qwen pi omp dsh dsh-web hermes vibe vibe-acp)
+          for bin in "${BINS[@]}"; do
+            src="target/${{ matrix.target }}/release/${bin}${{ matrix.ext }}"
+            if [ "${{ matrix.ext }}" = ".exe" ]; then
+              7z a "dist/${bin}-${{ matrix.target }}.zip" "$src"
+            else
+              tar -C "target/${{ matrix.target }}/release" -czf "dist/${bin}-${{ matrix.target }}.tar.gz" "${bin}"
+            fi
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*

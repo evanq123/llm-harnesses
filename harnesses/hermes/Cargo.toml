@@ -1,0 +1,17 @@
+[package]
+name = "hermes-harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Isolated, endpoint-agnostic Hermes Agent harness with opt-in cloud provider support"
+
+[[bin]]
+name = "hermes"
+path = "src/main.rs"
+
+[dependencies]
+harness-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+tempfile.workspace = true

@@ -1,0 +1,16 @@
+[package]
+name = "pi-harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Isolated, endpoint-agnostic Pi coding agent harness with embedded approval extensions"
+
+[[bin]]
+name = "pi"
+path = "src/main.rs"
+
+[dependencies]
+harness-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

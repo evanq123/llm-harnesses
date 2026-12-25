@@ -1,0 +1,17 @@
+[package]
+name = "openclaude-harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Isolated, endpoint-agnostic Claude Code harness with embedded router plugin and ACP adapter"
+
+[[bin]]
+name = "openclaude"
+path = "src/main.rs"
+
+[dependencies]
+harness-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true

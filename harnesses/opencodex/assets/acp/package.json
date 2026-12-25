@@ -1,0 +1,7 @@
+{
+  "name": "opencodex-acp-adapter",
+  "private": true,
+  "dependencies": {
+    "@agentclientprotocol/codex-acp": "0.17.0"
+  }
+}

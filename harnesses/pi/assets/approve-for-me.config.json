@@ -1,0 +1,8 @@
+{
+  "mode": "approve-for-me",
+  "model": "session",
+  "timeoutMs": 30000,
+  "maxTokens": 1536,
+  "allowReviewerDeny": true,
+  "auditLog": true
+}

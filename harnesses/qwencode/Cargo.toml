@@ -1,0 +1,22 @@
+[package]
+name = "qwencode-harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Isolated, endpoint-agnostic Qwen Code harness"
+
+[[bin]]
+name = "qwencode"
+path = "src/main.rs"
+
+[[bin]]
+name = "qwen"
+path = "src/bin/qwen.rs"
+
+[dependencies]
+harness-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,6 @@
+{
+  "name": "openclaude-router",
+  "version": "1.0.0",
+  "description": "Discover and select models from any configured OpenAI/Anthropic endpoint, routing main and subagent turns.",
+  "hooks": "./hooks/hooks.json"
+}

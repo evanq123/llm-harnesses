@@ -1,0 +1,72 @@
+{
+  "$schema": "https://raw.githubusercontent.com/gotgenes/pi-packages/main/packages/pi-permission-system/schemas/permissions.schema.json",
+  "debugLog": false,
+  "permissionReviewLog": true,
+  "yoloMode": true,
+  "permission": {
+    "*": "ask",
+    "path": {
+      "*": "allow",
+      "*.env": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: environment secret files (.env) cannot be accessed."
+      },
+      "*.env.*": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: environment secret files (.env.*) cannot be accessed."
+      },
+      "*.env.example": "allow",
+      "*.env.sample": "allow",
+      "*.env.template": "allow",
+      "~/.ssh/*": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: SSH keys and config cannot be accessed."
+      },
+      "~/.aws/credentials": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: AWS credentials cannot be accessed."
+      },
+      "~/.gnupg/*": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: GPG keyring cannot be accessed."
+      },
+      "*/.runtime/credentials/*": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: workspace credentials cannot be accessed."
+      }
+    },
+    "read": "allow",
+    "grep": "allow",
+    "find": "allow",
+    "ls": "allow",
+    "ffgrep": "allow",
+    "external_directory": "ask",
+    "bash": {
+      "*": "ask",
+      "rm -rf /": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: catastrophic root deletion."
+      },
+      "rm -rf /*": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: catastrophic root deletion."
+      },
+      "rm -rf ~": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: catastrophic home deletion."
+      },
+      "rm -rf ~/*": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: catastrophic home deletion."
+      },
+      "mkfs*": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: filesystem formatting."
+      },
+      "dd if=* of=/dev/*": {
+        "action": "deny",
+        "reason": "Blocked by global permission policy: raw device overwrite."
+      }
+    }
+  }
+}

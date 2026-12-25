@@ -1,0 +1,22 @@
+[package]
+name = "vibe-harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Isolated, cross-platform, endpoint-agnostic Mistral Vibe harness with vibe-acp support"
+
+[[bin]]
+name = "vibe"
+path = "src/main.rs"
+
+[[bin]]
+name = "vibe-acp"
+path = "src/bin/vibe_acp.rs"
+
+[dependencies]
+harness-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+toml_edit.workspace = true

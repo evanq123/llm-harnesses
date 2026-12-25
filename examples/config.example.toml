@@ -1,0 +1,68 @@
+# llm-harnesses configuration example
+# Copy to:
+#   Linux:   ~/.config/llm-harnesses/config.toml
+#   macOS:   ~/Library/Application Support/llm-harnesses/config.toml
+#   Windows: %APPDATA%\llm-harnesses\config.toml
+# (or $LLM_HARNESS_HOME/config/config.toml when LLM_HARNESS_HOME is set)
+
+default_endpoint = "local"
+
+[defaults]
+context_window = 131072
+max_output_tokens = 16384
+known_max_output_tokens = 65536
+
+[endpoints.local]
+base_url = "http://127.0.0.1:4000/v1"
+wire_api = "responses"
+# auth = { mode = "auto" }  # checks LLM_GATEWAY_API_KEY, key file, then keyless
+# auth = { mode = "none" }
+# auth = { mode = "env", var = "LLM_GATEWAY_API_KEY" }
+# auth = { mode = "file", path = "~/.config/llm-harnesses/gateway-key" }
+# catalog_file = ""         # optional pre-published catalog.json (used only when URL matches)
+
+[endpoints.ollama]
+base_url = "http://127.0.0.1:11434/v1"
+wire_api = "chat"
+auth = { mode = "none" }
+
+[endpoints.llamacpp]
+base_url = "http://127.0.0.1:8080/v1"
+wire_api = "chat"
+auth = { mode = "none" }
+
+[endpoints.vllm]
+base_url = "http://127.0.0.1:8000/v1"
+wire_api = "chat"
+auth = { mode = "none" }
+
+# Cloud providers are OFF by default everywhere.
+# Telemetry opt-outs ALWAYS remain enabled regardless of cloud opt-in.
+[cloud]
+mode = "none"          # "none" | "allowlist" | "all"
+providers = []         # e.g. ["openai", "anthropic", "gemini", "openrouter", "xai"]
+
+# Optional owner-only credential files for opted-in cloud providers:
+# [cloud.credentials.openai]
+# key_file = "~/.config/llm-harnesses/openai-key"
+# [cloud.credentials.gemini]
+# key_file = "~/.config/llm-harnesses/gemini-key"
+
+# Per-harness overrides:
+# [harnesses.opencode.cloud]
+# mode = "allowlist"
+# providers = ["anthropic", "openrouter"]
+#
+# [harnesses.hermes.cloud]
+# mode = "allowlist"
+# providers = ["openai", "gemini"]
+#
+# [harnesses.pi.cloud]
+# mode = "all"
+
+# Optional glob-based model capability overrides (replaces any hardcoded model caveats):
+# [[model_overrides]]
+# pattern = "*qwen3*"
+# context_window = 262144
+# max_output_tokens = 32768
+# claude_profile = "claude-opus-4-7"
