@@ -122,9 +122,44 @@ opencode --allow-cloud anthropic,openrouter
 pi --allow-cloud all
 ```
 
-## Orca & Gateway Integration
+## Gateway Integration
 
-All harnesses implement Orca's generic external harness contract (`--orca-models-json`, `--acp`, and `vibe-acp`) and honor `LLM_GATEWAY_URL`, `LLM_CATALOG_FILE` / `ORCA_MODEL_CATALOG_FILE` (URL-scoped so stale catalogs from another gateway are never reused), and `LLM_GATEWAY_KEY_FILE`.
+Every harness is gateway-agnostic and works against **any** OpenAI-compatible (`/v1/models`, `/v1/chat/completions`, `/v1/responses`) or Anthropic-compatible (`/v1/messages`) endpoint — including Ollama, llama.cpp server, vLLM, SGLang, LM Studio, LiteLLM, Bifrost, OpenRouter, or a custom local proxy.
+
+### Discovery & Auth
+
+- **Model discovery:** Harnesses query standard `GET /v1/models` and optionally enrich metadata from `/model/info` (LiteLLM) or `/props` (llama.cpp) when available. If an endpoint doesn't advertise context windows, modalities, or reasoning tiers, fallbacks from `[defaults]` and optional glob rules in `[[model_overrides]]` apply cleanly (see [`examples/config.example.toml`](examples/config.example.toml)).
+- **Authentication (`auth.mode`):**
+  - `auto` *(default)*: checks `LLM_GATEWAY_API_KEY` / `LLM_API_KEY` → `LLM_GATEWAY_KEY_FILE` → `~/.config/llm-harnesses/gateway-key` → falls back to keyless mode for local servers like Ollama or llama.cpp.
+  - `none` (keyless), `env` (`var = "..."`), or `file` (`path = "..."`, owner-only `0600` on Unix).
+- **Environment overrides:**
+  - `LLM_ENDPOINT` — select a named `[endpoints.<name>]` profile from `config.toml`
+  - `LLM_GATEWAY_URL` / `LLM_BASE_URL` — override the active endpoint base URL
+  - `LLM_GATEWAY_API_KEY` / `LLM_API_KEY` / `LLM_GATEWAY_KEY_FILE` — override bearer authentication
+  - `LLM_CATALOG_FILE` / `ORCA_MODEL_CATALOG_FILE` — optional pre-published `catalog.json` fast-path cache (URL-scoped: ignored automatically if its `gateway_url` does not match the active endpoint)
+
+## Orca IDE Integration (Forked Orca Only)
+
+> **Important:** Native Orca Chat integration and external harness model discovery (`openclaude`, `opencodex`, `--orca-models-json`, `ORCA_MODEL_CATALOG_FILE`, `OPENCLAUDE_PLUGINS`) **do not work with official upstream Orca (`stablyai/orca`)**. They require our forked Orca build: **[`evanq123/orca`](https://github.com/evanq123/orca)** (`llm-workspace-fork` branch).
+>
+> All 9 harnesses still work completely standalone in any terminal without Orca.
+
+### How `evanq123/orca` Integrates with `llm-harnesses`
+
+1. **Place harness binaries on `PATH`** (e.g. `~/.local/bin/`, plus `~/.opencode/bin/opencode` for OpenCode 2; `make install-bins` handles both).
+2. **Install the optional ACP adapters** if you use Orca native Chat with OpenClaude or OpenCodex:
+   ```bash
+   openclaude acp-install   # installs @agentclientprotocol/claude-agent-acp (requires Node >= 22)
+   opencodex acp-install    # installs @agentclientprotocol/codex-acp (requires Node >= 22)
+   ```
+   Mistral Vibe ships its own `vibe-acp` binary automatically when you run `vibe install`.
+3. **External harness contracts implemented by these binaries:**
+   - **Model picker discovery:** `openclaude`, `opencodex`, `opencode`, `qwencode`, `pi`, `dsh`, `hermes`, `vibe`, and `vibe-acp` implement `--orca-models-json` (emitting `{"selected", "models"}` in each client's native wire-ID format); `omp` exposes `omp models --json`.
+   - **Native Chat (ACP):** `openclaude --acp`, `opencodex --acp`, and `vibe-acp` speak Agent Client Protocol JSON-RPC over stdio directly to Orca Chat.
+   - **Environment hooks recognized by `evanq123/orca`:**
+     - `ORCA_MODEL_CATALOG_FILE` — optional gateway catalog JSON shared with Orca's model picker
+     - `OPENCLAUDE_HOME` (default `~/.openclaude`), `OPENCODEX_HOME` (default `~/.opencodex`), `VIBE_HOME` (default `~/.vibe`)
+     - `OPENCLAUDE_PLUGINS` — set to `<DATA_DIR>/assets/openclaude/router` (e.g. `~/.local/share/llm-harnesses/assets/openclaude/router`) so OpenClaude Chat sessions load the embedded router plugin
 
 ## Development & Tests
 
