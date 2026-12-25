@@ -109,24 +109,28 @@ impl HarnessPaths {
 
     /// Pure helper for computing default per-harness home paths relative to `user_home`.
     pub fn default_harness_home_for(user_home: &Path, harness: &str) -> PathBuf {
-        match harness {
-            "openclaude" => user_home.join(".openclaude"),
-            "opencodex" => user_home.join(".opencodex"),
-            "pi" => std::env::var("PI_CODING_AGENT_DIR")
+        let env_dir = |var: &str| -> Option<PathBuf> {
+            std::env::var(var)
                 .ok()
                 .filter(|v| !v.trim().is_empty())
                 .map(|v| expand_tilde(v.trim()))
+        };
+        match harness {
+            "openclaude" => env_dir("OPENCLAUDE_HOME")
+                .or_else(|| env_dir("OPENCLAUDE_CONFIG_DIR"))
+                .unwrap_or_else(|| user_home.join(".openclaude")),
+            "opencodex" => env_dir("OPENCODEX_HOME")
+                .unwrap_or_else(|| user_home.join(".opencodex")),
+            "pi" => env_dir("PI_CODING_AGENT_DIR")
                 .unwrap_or_else(|| user_home.join(".pi").join("agent")),
-            "opencode" => std::env::var("XDG_CONFIG_HOME")
-                .ok()
-                .filter(|v| !v.trim().is_empty())
-                .map(|v| expand_tilde(v.trim()).join("opencode"))
+            "opencode" => env_dir("XDG_CONFIG_HOME")
+                .map(|d| d.join("opencode"))
                 .unwrap_or_else(|| user_home.join(".config").join("opencode")),
             "omp" => user_home.join(".omp").join("agent"),
-            "qwencode" => user_home.join(".qwen"),
-            "dsh" => user_home.join(".dsh"),
-            "hermes" => user_home.join(".hermes"),
-            "vibe" => user_home.join(".vibe"),
+            "qwencode" => env_dir("QWEN_HOME").unwrap_or_else(|| user_home.join(".qwen")),
+            "dsh" => env_dir("DSH_HOME").unwrap_or_else(|| user_home.join(".dsh")),
+            "hermes" => env_dir("HERMES_HOME").unwrap_or_else(|| user_home.join(".hermes")),
+            "vibe" => env_dir("VIBE_HOME").unwrap_or_else(|| user_home.join(".vibe")),
             other => user_home.join(format!(".{other}")),
         }
     }

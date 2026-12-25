@@ -170,34 +170,48 @@ fn cloud_policy_local_by_default_and_opt_in_allowlist_or_all() {
 #[test]
 fn harness_homes_use_native_defaults_and_dedicated_openclaude_opencodex_dirs() {
     let fake_home = std::path::Path::new("/example/user");
-    assert_eq!(
-        HarnessPaths::default_harness_home_for(fake_home, "openclaude"),
-        fake_home.join(".openclaude")
-    );
-    assert_eq!(
-        HarnessPaths::default_harness_home_for(fake_home, "opencodex"),
-        fake_home.join(".opencodex")
-    );
+    if std::env::var_os("OPENCLAUDE_HOME").is_none()
+        && std::env::var_os("OPENCLAUDE_CONFIG_DIR").is_none()
+    {
+        assert_eq!(
+            HarnessPaths::default_harness_home_for(fake_home, "openclaude"),
+            fake_home.join(".openclaude")
+        );
+    }
+    if std::env::var_os("OPENCODEX_HOME").is_none() {
+        assert_eq!(
+            HarnessPaths::default_harness_home_for(fake_home, "opencodex"),
+            fake_home.join(".opencodex")
+        );
+    }
     assert_eq!(
         HarnessPaths::default_harness_home_for(fake_home, "omp"),
         fake_home.join(".omp/agent")
     );
-    assert_eq!(
-        HarnessPaths::default_harness_home_for(fake_home, "qwencode"),
-        fake_home.join(".qwen")
-    );
-    assert_eq!(
-        HarnessPaths::default_harness_home_for(fake_home, "dsh"),
-        fake_home.join(".dsh")
-    );
-    assert_eq!(
-        HarnessPaths::default_harness_home_for(fake_home, "hermes"),
-        fake_home.join(".hermes")
-    );
-    assert_eq!(
-        HarnessPaths::default_harness_home_for(fake_home, "vibe"),
-        fake_home.join(".vibe")
-    );
+    if std::env::var_os("QWEN_HOME").is_none() {
+        assert_eq!(
+            HarnessPaths::default_harness_home_for(fake_home, "qwencode"),
+            fake_home.join(".qwen")
+        );
+    }
+    if std::env::var_os("DSH_HOME").is_none() {
+        assert_eq!(
+            HarnessPaths::default_harness_home_for(fake_home, "dsh"),
+            fake_home.join(".dsh")
+        );
+    }
+    if std::env::var_os("HERMES_HOME").is_none() {
+        assert_eq!(
+            HarnessPaths::default_harness_home_for(fake_home, "hermes"),
+            fake_home.join(".hermes")
+        );
+    }
+    if std::env::var_os("VIBE_HOME").is_none() {
+        assert_eq!(
+            HarnessPaths::default_harness_home_for(fake_home, "vibe"),
+            fake_home.join(".vibe")
+        );
+    }
     if std::env::var_os("PI_CODING_AGENT_DIR").is_none() {
         assert_eq!(
             HarnessPaths::default_harness_home_for(fake_home, "pi"),

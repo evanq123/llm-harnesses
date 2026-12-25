@@ -16,13 +16,17 @@ build:
 	$(CARGO) build --release --workspace
 
 install-bins: build
-	mkdir -p "$(PREFIX)"
+	mkdir -p "$(PREFIX)" "$(HOME)/.opencode/bin"
 	@if [ "$(CLIENT)" = "all" ]; then \
 		for b in llm-harnesses openclaude opencodex opencode opencode2 qwencode qwen pi omp dsh dsh-web hermes vibe vibe-acp; do \
 			install -m 0755 "target/release/$$b" "$(PREFIX)/$$b"; \
 		done; \
+		install -m 0755 "target/release/opencode" "$(HOME)/.opencode/bin/opencode"; \
 	else \
 		install -m 0755 "target/release/$(CLIENT)" "$(PREFIX)/$(CLIENT)"; \
+		if [ "$(CLIENT)" = "opencode" ]; then \
+			install -m 0755 "target/release/opencode" "$(HOME)/.opencode/bin/opencode"; \
+		fi; \
 	fi
 	@echo "Installed standalone Rust harness binaries into $(PREFIX)"
 
