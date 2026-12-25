@@ -34,22 +34,6 @@ const VIBE_PACKAGE: &str = "mistral-vibe";
 const MAX_AUTO_COMPACT: u64 = 400_000;
 const COMPACTION_REASONING_LIMIT: i64 = 8000;
 
-/// Best-effort hardening patches blocking untrusted repo `.vibe/config.toml` and `VIBE_HOME/.env`.
-/// If upstream refactors internals, we warn rather than breaking `vibe update`, because
-/// `VIBE_DISABLE_EXTERNAL_MONITORING=1` and our managed `config.toml` still enforce privacy.
-const HARDENING_PATCHES: &[(&str, &str, &str)] = &[
-    (
-        "vibe/core/config/default_orchestrator.py",
-        "    return ProjectConfigLayer(\n        path=manager.cwd or fallback_cwd(), trust_store=manager.trust_store\n    )",
-        "    return None  # Managed harness profiles ignore project TOML.",
-    ),
-    (
-        "vibe/core/config/vibe_schema.py",
-        "def load_dotenv_values(\n    env_path: Path = GLOBAL_ENV_FILE.path,\n    environ: MutableMapping[str, str] = os.environ,\n) -> None:\n",
-        "def load_dotenv_values(\n    env_path: Path = GLOBAL_ENV_FILE.path,\n    environ: MutableMapping[str, str] = os.environ,\n) -> None:\n    return  # Managed harness profiles ignore VIBE_HOME/.env.\n",
-    ),
-];
-
 pub fn native_selection(home: &Path) -> Option<String> {
     let text = fs::read_to_string(home.join("config.toml")).ok()?;
     let val: toml::Value = toml::from_str(&text).ok()?;
@@ -98,61 +82,72 @@ pub fn configure(
     ensure_private_dir(home)?;
     let cfg_path = home.join("config.toml");
 
-    let mut doc = DocumentMut::new();
+    // Preserve user preferences in existing config.toml (e.g. enable_mcp, approval modes).
+    let mut doc: DocumentMut = if cfg_path.is_file() {
+        fs::read_to_string(&cfg_path)?
+            .parse::<DocumentMut>()
+            .unwrap_or_default()
+    } else {
+        DocumentMut::new()
+    };
+
     let saved = native_selection(home);
     let effective = selected
         .map(|s| s.to_string())
         .or_else(|| saved.filter(|s| models.iter().any(|m| m.id == *s)))
         .or_else(|| models.first().map(|m| m.id.clone()));
 
-    doc["compaction_reasoning_limit_tokens"] = value(COMPACTION_REASONING_LIMIT);
+    if !doc.contains_key("compaction_reasoning_limit_tokens") {
+        doc["compaction_reasoning_limit_tokens"] = value(COMPACTION_REASONING_LIMIT);
+    }
     if let Some(ref eff) = effective {
         doc["active_model"] = value(eff.as_str());
     }
 
-    let mut allowed_arr = Array::new();
-    for m in models {
-        allowed_arr.push(m.id.as_str());
-    }
     if cloud.is_local_only() {
+        let mut allowed_arr = Array::new();
+        for m in models {
+            allowed_arr.push(m.id.as_str());
+        }
         doc["allowed_models"] = value(allowed_arr);
+
+        let mut util = Table::new();
+        util["title"] = value("active");
+        util["smart_approve"] = value("active");
+        util["prompt_suggestion"] = value("active");
+        doc["utility_models"] = Item::Table(util);
+    } else {
+        doc.remove("allowed_models");
     }
 
     let allow_mistral_cloud = cloud.allows("mistral");
     doc["enable_model_catalog"] = value(allow_mistral_cloud);
     doc["enable_builtin_models"] = value(allow_mistral_cloud);
+    doc["enable_connectors"] = value(allow_mistral_cloud);
+    doc["experimental_enable_document_library_connector"] = value(allow_mistral_cloud);
+    doc["experimental_enable_mistral_mcp_connector"] = value(allow_mistral_cloud);
+    doc["experimental_enable_registry_skills"] = value(allow_mistral_cloud);
+    doc["experimental_enable_remote_plugins"] = value(allow_mistral_cloud);
+
+    // Always keep vendor telemetry and update checks off.
     doc["enable_telemetry"] = value(false);
     doc["enable_otel"] = value(false);
     doc["enable_update_checks"] = value(false);
-    doc["enable_notifications"] = value(false);
-    doc["enable_connectors"] = value(false);
-    doc["enable_mcp"] = value(false);
-    doc["enable_pr_monitoring"] = value(false);
-    doc["enable_auto_approve"] = value(true);
-    doc["smart_approve_available"] = value(true);
-    doc["enabled_agents"] = value(Array::new());
-    doc["disabled_agents"] = value(Array::new());
-    doc["experimental_enable_document_library_connector"] = value(false);
-    doc["experimental_enable_mistral_mcp_connector"] = value(false);
-    doc["experimental_enable_registry_skills"] = value(false);
-    doc["experimental_enable_remote_plugins"] = value(false);
-
-    let mut util = Table::new();
-    util["title"] = value("active");
-    util["smart_approve"] = value("active");
-    util["prompt_suggestion"] = value("active");
-    doc["utility_models"] = Item::Table(util);
 
     let mut exp = Table::new();
     exp["enable"] = value(false);
     doc["experiments"] = Item::Table(exp);
 
-    let mut sess = Table::new();
-    sess["enabled"] = value(true);
-    sess["generate_titles"] = value(true);
-    doc["session_logging"] = Item::Table(sess);
-
     let mut providers = ArrayOfTables::new();
+    if !cloud.is_local_only()
+        && let Some(existing) = doc.get("providers").and_then(|v| v.as_array_of_tables())
+    {
+        for tbl in existing.iter() {
+            if tbl.get("name").and_then(|v| v.as_str()) != Some(VIBE_PROVIDER) {
+                providers.push(tbl.clone());
+            }
+        }
+    }
     let mut prov = Table::new();
     prov["name"] = value(VIBE_PROVIDER);
     prov["api_base"] = value(endpoint.normalized_base_url());
@@ -163,6 +158,15 @@ pub fn configure(
     doc["providers"] = Item::ArrayOfTables(providers);
 
     let mut model_tables = ArrayOfTables::new();
+    if !cloud.is_local_only()
+        && let Some(existing) = doc.get("models").and_then(|v| v.as_array_of_tables())
+    {
+        for tbl in existing.iter() {
+            if tbl.get("provider").and_then(|v| v.as_str()) != Some(VIBE_PROVIDER) {
+                model_tables.push(tbl.clone());
+            }
+        }
+    }
     for m in models {
         let (thinking, levels) = thinking_levels(m.reasoning.as_ref());
         let mut t = Table::new();
@@ -211,40 +215,6 @@ pub fn build_env(
     env.insert("VIBE_DISABLE_EXTERNAL_MONITORING".into(), "1".into());
     env.insert("LLM_GATEWAY_API_KEY".into(), api_key.to_string());
     Ok(env)
-}
-
-fn find_site_packages(root: &Path) -> Option<PathBuf> {
-    for entry in fs::read_dir(root).ok()? {
-        let entry = entry.ok()?;
-        let p = entry.path();
-        if p.is_dir() {
-            if entry.file_name() == "site-packages" {
-                return Some(p);
-            }
-            if let Some(found) = find_site_packages(&p) {
-                return Some(found);
-            }
-        }
-    }
-    None
-}
-
-fn apply_best_effort_hardening(stage: &Path) {
-    let Some(site_pkgs) = find_site_packages(&stage.join("tools")) else {
-        return;
-    };
-    for (rel, before, after) in HARDENING_PATCHES {
-        let target = site_pkgs.join(rel);
-        if let Ok(code) = fs::read_to_string(&target) {
-            if code.matches(before).count() == 1 {
-                let _ = fs::write(&target, code.replacen(before, after, 1));
-            } else {
-                eprintln!(
-                    "note: skipping optional Vibe hardening patch for {rel} (upstream layout changed)"
-                );
-            }
-        }
-    }
 }
 
 fn validate_candidate(bin: &Path, expected_version: &str, paths: &HarnessPaths) -> Result<()> {
@@ -364,7 +334,6 @@ pub fn install(paths: &HarnessPaths, cfg: &WorkspaceConfig) -> Result<()> {
         return Err(Error::msg("Vibe installation did not produce vibe and vibe-acp binaries"));
     }
 
-    apply_best_effort_hardening(&stage);
     println!("Validating Vibe against local OpenAI fixture...");
     if let Err(err) = validate_candidate(&bin, &version, paths) {
         let _ = fs::remove_dir_all(&stage);
