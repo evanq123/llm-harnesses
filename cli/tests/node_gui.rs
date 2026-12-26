@@ -98,10 +98,13 @@ fn gui_runtime_follows_nvm_and_obeys_package_engines_and_overrides() {
             .status
             .success()
     );
+    fs::create_dir_all(home.join("config")).unwrap();
+    let ca = home.join("config/local-ca.pem");
+    fs::write(&ca, "fixture").unwrap();
     program(
         &next,
         "npm",
-        r#"if [ "$1" = --version ]; then echo 10; else command -v node > "$HOME/npm-used"; exit 1; fi"#,
+        r#"if [ "$1" = --version ]; then echo 10; else echo "$NODE_EXTRA_CA_CERTS" > "$HOME/npm-ca"; command -v node > "$HOME/npm-used"; exit 1; fi"#,
     );
     let output = run("openclaude")
         .arg("acp-install")
@@ -109,6 +112,10 @@ fn gui_runtime_follows_nvm_and_obeys_package_engines_and_overrides() {
         .output()
         .unwrap();
     assert!(!output.status.success());
+    assert_eq!(
+        fs::read_to_string(home.join("npm-ca")).unwrap().trim(),
+        ca.to_str().unwrap()
+    );
     assert_eq!(
         fs::read_to_string(home.join("npm-used")).unwrap().trim(),
         next.join("node").to_str().unwrap()

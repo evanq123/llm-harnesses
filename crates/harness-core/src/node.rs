@@ -174,7 +174,13 @@ impl Node {
                 out.status.success()
                     && !String::from_utf8_lossy(&out.stderr).contains("does not support Node.js")
             }) {
-                return Ok(self.command(&npm));
+                let mut cmd = self.command(&npm);
+                crate::privacy::installer_ca(
+                    &mut cmd,
+                    &HarnessPaths::resolve(),
+                    "NODE_EXTRA_CA_CERTS",
+                )?;
+                return Ok(cmd);
             }
         }
         Err(Error::msg(

@@ -22,3 +22,6 @@ zip.workspace = true
 # Use platform trust stores for private gateways on macOS and Windows.
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 ureq = { workspace = true, features = ["native-certs"] }
+
+[dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }

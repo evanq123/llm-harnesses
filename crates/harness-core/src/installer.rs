@@ -254,7 +254,7 @@ pub fn download_resumable(url: &str, destination: &Path, expected_size: Option<u
         }
     }
 
-    let agent = download_agent(300);
+    let agent = download_agent(300)?;
     let mut req = agent.get(url);
     if existing > 0 {
         req = req.set("Range", &format!("bytes={existing}-"));

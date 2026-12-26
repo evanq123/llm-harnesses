@@ -303,7 +303,9 @@ pub fn install(paths: &HarnessPaths, cfg: &WorkspaceConfig) -> Result<()> {
         .unwrap_or("3.12");
 
     println!("Installing {VIBE_PACKAGE} {version} via uv (Python {py_ver})...");
-    let status = Command::new(&uv)
+    let mut uv_cmd = Command::new(&uv);
+    harness_core::privacy::installer_ca(&mut uv_cmd, paths, "SSL_CERT_FILE")?;
+    let status = uv_cmd
         .args([
             "tool",
             "install",
