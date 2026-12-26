@@ -113,6 +113,8 @@ Each harness uses its standard home directory so your existing configs, extensio
 
 Versioned upstream binaries live under the platform data dir (`~/.local/share/llm-harnesses/installations/<harness>` on Linux, `~/Library/Application Support/llm-harnesses/installations/<harness>` on macOS, `%LOCALAPPDATA%\llm-harnesses\installations\<harness>` on Windows). Set `LLM_HARNESS_HOME=/path` at any time if you want fully portable, self-contained homes for all harnesses.
 
+For a portable macOS install, keep `LLM_HARNESS_HOME` at `$HOME/Library/Application Support/llm-harnesses/isolated` across releases. See [manual migration, rollback and disposable verification](docs/portable-home.md).
+
 ### Node for Finder and terminal launches
 
 A GUI launcher can omit versioned NVM directories from PATH. Each Node-backed invocation checks the installed package's `engines.node` range (Node 22+ for the OpenClaude and OpenCodex adapters). Installations check registry metadata before npm runs. The wrapper tries compatible absolute PATH entries in order, then on macOS the standard Apple silicon and Intel Homebrew bin directories, then installed versions under `~/.nvm/versions/node` newest first. Setting `NVM_DIR` selects another NVM root and checks it before Homebrew. No shell startup files run. The chosen bin directory leads the child PATH, including for cached ACP launchers.
@@ -288,7 +290,7 @@ Field reference:
 
 ### How `evanq123/orca` Integrates with `llm-harnesses`
 
-1. **Place harness binaries on `PATH`** (e.g. `~/.local/bin/`, plus `~/.opencode/bin/opencode` for OpenCode 2; `make install-bins` handles both).
+1. **Place harness binaries on `PATH`** (e.g. `~/.local/bin/`, plus `~/.opencode/bin/opencode` for OpenCode 2; `make install-bins` handles both). For Qwen and DeepSeek alongside system CLIs, give the wrappers dedicated names and set **Chat executable** in [Orca Settings → Agents](https://github.com/evanq123/orca/blob/llm-workspace-fork/LOCAL_BUILD.md#separate-qwen-and-deepseek-chat-from-terminal-commands). Leave the terminal Command unchanged.
 2. **Install the optional ACP adapters** if you use Orca native Chat with OpenClaude or OpenCodex:
    ```bash
    openclaude acp-install   # installs @agentclientprotocol/claude-agent-acp (requires Node >= 22)
