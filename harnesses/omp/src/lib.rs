@@ -370,6 +370,19 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
         raw_args
     };
 
+    if args == ["--orca-models-json"] {
+        let ctx = LaunchContext::load(HARNESS_NAME, &[], false, false)?;
+        let models = ctx.discover(false)?.generation_models();
+        let saved = native_selection(&ctx.paths.harness_home(HARNESS_NAME));
+        let payload = harness_core::contract::build_orca_picker_payload(
+            &models,
+            saved.as_deref(),
+            |id| format!("{OMP_PROVIDER}/{id}"),
+            true,
+        );
+        println!("{}", serde_json::to_string(&payload)?);
+        return Ok(0);
+    }
     if let Some(code) = handle_common_subcommand(HARNESS_NAME, args, install)? {
         return Ok(code);
     }

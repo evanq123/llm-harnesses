@@ -345,3 +345,110 @@ fn sample_config_parses_cleanly_and_orca_picker_accepts_arbitrary_ids() {
     assert_eq!(payload.selected, "llm/qwen3:32b");
     assert_eq!(payload.models.len(), 2);
 }
+
+#[test]
+fn endpoint_exclusions_apply_to_cached_and_live_catalogs() {
+    let mut cfg = FixtureConfig::openai("chat", None);
+    cfg.models_payload = Some(json!({
+        "data": [{"id": "chat"}, {"id": "Embed-v1"}, {"id": "vendor/rerank"}]
+    }));
+    let server = FixtureServer::start(cfg).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = HarnessPaths::from_root(tmp.path());
+    let mut ep = EndpointConfig {
+        base_url: server.base_url(),
+        auth: AuthConfig::None,
+        ..Default::default()
+    };
+    let auth = resolve_auth(&ep, &paths).unwrap();
+    let discover = |endpoint: &EndpointConfig, refresh| {
+        discover_catalog(endpoint, &auth, &ModelDefaults::default(), &[], &paths, refresh).unwrap()
+    };
+    assert_eq!(discover(&ep, true).models.len(), 3);
+    ep.compat.exclude_models = vec!["*embed*".into(), "*rerank*".into()];
+    for refresh in [false, true] {
+        let catalog = discover(&ep, refresh);
+        assert_eq!(catalog.models.len(), 1);
+        assert_eq!(catalog.models[0].id, "chat");
+    }
+    drop(server);
+    assert_eq!(discover(&ep, true).models.len(), 1);
+    ep.compat.exclude_models.clear();
+    assert_eq!(discover(&ep, false).models.len(), 3);
+
+    let file = tmp.path().join("published.json");
+    fs::write(&file, json!({
+        "gateway_url": ep.base_url,
+        "models": [{"id": "published"}, {"id": "Embed-v2"}]
+    }).to_string()).unwrap();
+    ep.catalog_file = Some(file.display().to_string());
+    ep.compat.exclude_models = vec!["embed-v?".into()];
+    for refresh in [false, true] {
+        let catalog = discover(&ep, refresh);
+        assert_eq!(catalog.models.len(), 1);
+        assert_eq!(catalog.models[0].id, "published");
+    }
+}
+
+#[test]
+fn metadata_prefers_versioned_route_and_falls_back_for_missing_or_invalid_data() {
+    let info = |limit: u64| json!({
+        "data": [{"model_name": "chat", "model_info": {"max_output_tokens": limit}}]
+    });
+    for (versioned, expected) in [
+        (Some(info(4096)), 4096),
+        (None, 2048),
+        (Some(json!({"data": [{"error": "unsupported"}]})), 2048),
+    ] {
+        let mut cfg = FixtureConfig::openai("chat", None);
+        cfg.models_payload = Some(json!({"data": [{"id": "chat"}]}));
+        cfg.metadata.insert("/model/info".into(), info(2048));
+        if let Some(payload) = versioned {
+            cfg.metadata.insert("/v1/model/info".into(), payload);
+        }
+        let server = FixtureServer::start(cfg).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = HarnessPaths::from_root(tmp.path());
+        let ep = EndpointConfig {
+            base_url: server.base_url(),
+            auth: AuthConfig::None,
+            ..Default::default()
+        };
+        let auth = resolve_auth(&ep, &paths).unwrap();
+        let cat = discover_catalog(&ep, &auth, &ModelDefaults::default(), &[], &paths, true).unwrap();
+        assert_eq!(cat.models[0].max_output_tokens, expected);
+        let requested_legacy = server.requests().iter().any(|r| r.path == "/model/info");
+        assert_eq!(requested_legacy, expected == 2048);
+    }
+}
+
+#[test]
+fn optional_ca_files_respect_overrides_and_codex_isolation() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = HarnessPaths::from_root(tmp.path());
+    let build = |name, inherited: &BTreeMap<String, String>| {
+        build_private_env(name, inherited, &CloudPolicy::default(), &paths, &["CODEX_"]).unwrap()
+    };
+    let empty = BTreeMap::new();
+    assert!(!build("opencodex", &empty).contains_key("SSL_CERT_FILE"));
+    fs::create_dir_all(&paths.config_dir).unwrap();
+    let extra = paths.config_dir.join("local-ca.pem");
+    let bundle = paths.config_dir.join("ca-bundle.pem");
+    fs::write(&extra, "").unwrap();
+    fs::write(&bundle, "").unwrap();
+    let env = build("opencodex", &empty);
+    assert_eq!(env["NODE_EXTRA_CA_CERTS"], extra.display().to_string());
+    for key in ["SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CODEX_CA_CERTIFICATE"] {
+        assert_eq!(env[key], bundle.display().to_string());
+    }
+    let inherited = BTreeMap::from([
+        ("CODEX_HOME".into(), "unrelated".into()),
+        ("CODEX_CA_CERTIFICATE".into(), "existing.pem".into()),
+        ("SSL_CERT_FILE".into(), "existing.pem".into()),
+    ]);
+    let env = build("opencodex", &inherited);
+    assert_eq!(env["CODEX_CA_CERTIFICATE"], "existing.pem");
+    assert_eq!(env["SSL_CERT_FILE"], "existing.pem");
+    assert!(!env.contains_key("CODEX_HOME"));
+    assert!(!build("pi", &inherited).contains_key("CODEX_CA_CERTIFICATE"));
+}

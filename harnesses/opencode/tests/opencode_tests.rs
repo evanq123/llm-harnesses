@@ -61,3 +61,28 @@ fn opencode2_isolates_xdg_home_and_honors_cloud_policy() {
     assert!(js.contains("OPENCODE_HARNESS_CLOUD_POLICY"));
     assert!(!js.contains(".runtime/credentials/gateway/client-key"));
 }
+
+#[test]
+fn plugin_uri_escapes_reserved_characters_and_unicode() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("plugin #1 % λ");
+    fs::create_dir(&dir).unwrap();
+    let uri = opencode_harness::file_uri(&fs::canonicalize(&dir).unwrap()).unwrap();
+    assert!(uri.starts_with("file:///"));
+    assert!(uri.ends_with("/plugin%20%231%20%25%20%CE%BB"), "{uri}");
+    assert!(!uri.contains('?'));
+}
+
+#[cfg(windows)]
+#[test]
+fn plugin_uri_handles_verbatim_drive_and_network_paths() {
+    use opencode_harness::file_uri;
+    use std::path::Path;
+    assert_eq!(
+        file_uri(Path::new(r"\\?\C:\Plugins\router-v2")).unwrap(),
+        "file:///C:/Plugins/router-v2"
+    );
+    for path in [r"\\server\share\router-v2", r"\\?\UNC\server\share\router-v2"] {
+        assert_eq!(file_uri(Path::new(path)).unwrap(), "file://server/share/router-v2");
+    }
+}

@@ -3,7 +3,7 @@ name = "pi-harness"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Isolated, endpoint-agnostic Pi coding agent harness with embedded approval extensions"
+description = "Isolated, endpoint-agnostic Pi coding agent harness with embedded permission config"
 
 [[bin]]
 name = "pi"

@@ -2,7 +2,7 @@
 
 Standalone, cross-platform Rust launchers, installers, and config adapters for local-first coding harnesses — decoupled from any specific gateway, model family, or host hardware.
 
-Works out of the box on **Linux, macOS, and Windows** (`x86_64` and `arm64`) against **any** OpenAI-compatible or Anthropic-compatible endpoint (Ollama, llama.cpp, vLLM, SGLang, LM Studio, LiteLLM, Bifrost, OpenRouter, or custom gateways).
+Use your own gateway or inference server on **Linux, macOS, and Windows**. Choose a harness that matches the [APIs your endpoint serves](#gateway-compatibility).
 
 ## Supported Harnesses
 
@@ -49,18 +49,28 @@ openclaude update     # updates to latest upstream release safely
 openclaude rollback   # restores previous working release immediately
 ```
 
-## Using Any Gateway & Any Model
+## Gateway compatibility
 
-Point any harness at any local or remote server via CLI flags, env vars, or `config.toml`:
+Set `base_url` to the OpenAI-compatible API prefix, usually ending in `/v1`. The harnesses use `GET /v1/models` for discovery unless a matching catalog is available. Generation requires the corresponding route below.
+
+| Harness | Gateway API for generation |
+|---|---|
+| OpenClaude | Anthropic Messages (`/v1/messages`) |
+| OpenCodex | OpenAI Responses (`/v1/responses`) |
+| OpenCode, Qwen Code, Pi, OMP, DSH, Hermes, Vibe | OpenAI Chat Completions (`/v1/chat/completions`) |
+
+For a shared gateway, OpenClaude derives its root by removing the final `/v1`. For a separate Messages prefix, set `anthropic_base_url` on the endpoint to the trusted root before `/v1/messages`. Both URLs use the same endpoint credential.
+
+A Chat Completions-only server needs gateway-side translation for OpenClaude and current OpenCodex. The wrappers pass through legacy `wire_api = "chat"` for older clients. [Current Codex](https://developers.openai.com/codex/config-reference/) accepts only `responses`. No specific gateway distribution or local translation service is required.
 
 ```bash
-# Keyless local Ollama or llama.cpp server:
+# Examples for servers exposing the relevant APIs
 openclaude --base-url http://127.0.0.1:11434/v1
-opencodex  --base-url http://127.0.0.1:8080/v1 --wire-api chat
+opencodex  --base-url http://127.0.0.1:8080/v1
 opencode   --base-url http://127.0.0.1:8000/v1 --model my-local-model
 
 # Named endpoint profile or environment variables:
-LLM_GATEWAY_URL=http://127.0.0.1:4000/v1 LLM_GATEWAY_API_KEY=... openclaude
+LLM_GATEWAY_URL=http://127.0.0.1:4000/v1 openclaude
 openclaude --endpoint ollama --pick-model
 ```
 
@@ -71,6 +81,13 @@ openclaude config init   # or: llm-harnesses config init
 ```
 
 See [`examples/config.example.toml`](examples/config.example.toml) for named endpoints, keyless/env/file auth, model capability overrides (glob patterns), and opt-in cloud providers.
+
+### Private certificate authorities
+
+Rust discovery and downloads use the OS trust store on macOS and Windows and bundled roots on Linux. For child runtimes, place optional PEM files beside `config.toml` (locate it with `llm-harnesses config show`). Explicit environment settings take precedence.
+
+- `local-ca.pem` adds extra roots for Node via `NODE_EXTRA_CA_CERTS`.
+- `ca-bundle.pem` supplies a complete trust bundle via `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and, for OpenCodex, `CODEX_CA_CERTIFICATE`. Include the public roots your clients need.
 
 ## Home Directories (Native Defaults + Isolated OpenClaude & OpenCodex)
 
@@ -140,7 +157,7 @@ All 9 harnesses launch **unmodified upstream releases** (zero source forks, zero
 - **`opencodex` (OpenAI Codex CLI)**
   - Uses dedicated `~/.opencodex` (`CODEX_HOME`) so it never touches official `~/.codex`.
   - Downloads official prebuilt GitHub release tarballs/zips across Linux, macOS, and Windows (no Rust compilation required).
-  - Edits `config.toml` in place (preserving comments and user tables) to configure `[model_providers.llm]` with configurable `wire_api` (`"responses"` or `"chat"`), generates `models.json`, and disables analytics, feedback, OTel, and plugin marketplace sync.
+  - Edits `config.toml` in place (preserving comments and user tables) to configure `[model_providers.llm]` with Responses by default, generates `models.json`, and disables analytics, feedback, OTel, and plugin marketplace sync.
   - **Embedded native Rust stdio MCP router (`opencodex mcp-router`):** Automatically registered under `[mcp_servers.opencodex_model_router]` exposing `list_models`, `refresh_models`, and `select_model` directly over stdio (no Python or external plugin marketplace).
   - Optional `--acp` mode installs `@agentclientprotocol/codex-acp` (`opencodex acp-install`) with a 1-line patch disabling extra title-generation calls.
 
@@ -151,7 +168,7 @@ All 9 harnesses launch **unmodified upstream releases** (zero source forks, zero
 
 - **`pi` (`@earendil-works/pi-coding-agent`)**
   - Uses native `~/.pi/agent` (`PI_CODING_AGENT_DIR`), configures the `llm-local` OpenAI-compatible provider in `models.json`, and sets `PI_OFFLINE=1` when local-only.
-  - **Bundled `approve-for-me.ts` extension (enabled by default, opt-out via config):** Auto-syncs an AI-supervised tool-approval extension + starter configs (`approve-for-me/config.json` and `pi-permission-system/config.json`, never overwriting user edits) into `~/.pi/agent/extensions/`. Set `[harnesses.pi] sync_extensions = false` to disable auto-sync, or run `pi sync-extensions` manually.
+  - **Bundled Pi permission-system starter config (enabled by default, opt-out via config):** Auto-syncs `pi-permission-system/config.json` into `~/.pi/agent/extensions/` without overwriting user edits. Set `[harnesses.pi] sync_extensions = false` to disable auto-sync, or run `pi sync-extensions` manually. The wrapper no longer installs `approve-for-me`. Existing copies can still load until you disable or remove them from your Pi extensions directory.
 
 - **`omp` (`can1357/oh-my-pi`)**
   - Cross-platform native release binary (`linux`, `darwin`, `windows`; `x64`/`arm64`) with SHA-256 and executable-header verification.
@@ -173,11 +190,9 @@ All 9 harnesses launch **unmodified upstream releases** (zero source forks, zero
 
 ## Gateway Integration
 
-Every harness is gateway-agnostic and works against **any** OpenAI-compatible (`/v1/models`, `/v1/chat/completions`, `/v1/responses`) or Anthropic-compatible (`/v1/messages`) endpoint — including Ollama, llama.cpp server, vLLM, SGLang, LM Studio, LiteLLM, Bifrost, OpenRouter, or a custom local proxy.
-
 ### Discovery & Auth
 
-- **Model discovery:** Harnesses query standard `GET /v1/models` and optionally enrich metadata from `/model/info` (LiteLLM) or `/props` (llama.cpp) when available. If an endpoint doesn't advertise context windows, modalities, or reasoning tiers, fallbacks from `[defaults]` and optional glob rules in `[[model_overrides]]` apply cleanly (see [`examples/config.example.toml`](examples/config.example.toml)).
+- **Model discovery:** Harnesses query standard `GET /v1/models` and optionally enrich metadata from `/v1/model/info` (falling back to `/model/info`) and `/props`. Set `compat.exclude_models` in an endpoint profile to hide model IDs using case-insensitive `*` and `?` patterns. This applies to live and cached results and published catalogs. Removing a pattern restores cached entries without a refresh. If an endpoint doesn't advertise context windows, modalities, or reasoning tiers, fallbacks from `[defaults]` and optional glob rules in `[[model_overrides]]` apply cleanly (see [`examples/config.example.toml`](examples/config.example.toml)).
 - **Authentication (`auth.mode`):**
   - `auto` *(default)*: checks `LLM_GATEWAY_API_KEY` / `LLM_API_KEY` → `LLM_GATEWAY_KEY_FILE` → `~/.config/llm-harnesses/gateway-key` → falls back to keyless mode for local servers like Ollama or llama.cpp.
   - `none` (keyless), `env` (`var = "..."`), or `file` (`path = "..."`, owner-only `0600` on Unix).
@@ -269,7 +284,7 @@ Field reference:
    ```
    Mistral Vibe ships its own `vibe-acp` binary automatically when you run `vibe install`.
 3. **External harness contracts implemented by these binaries:**
-   - **Model picker discovery:** `openclaude`, `opencodex`, `opencode`, `qwencode`, `pi`, `dsh`, `hermes`, `vibe`, and `vibe-acp` implement `--orca-models-json` (emitting `{"selected", "models"}` in each client's native wire-ID format); `omp` exposes `omp models --json`.
+   - **Model picker discovery:** `openclaude`, `opencodex`, `opencode`, `qwencode`, `pi`, `omp`, `dsh`, `hermes`, `vibe`, and `vibe-acp` implement `--orca-models-json` (emitting `{"selected", "models"}` in each client's native wire-ID format). Orca can also use the native `omp models --json` command.
    - **Native Chat (ACP):** `openclaude --acp`, `opencodex --acp`, and `vibe-acp` speak Agent Client Protocol JSON-RPC over stdio directly to Orca Chat.
    - **Environment hooks recognized by `evanq123/orca`:**
      - `ORCA_MODEL_CATALOG_FILE` — optional gateway catalog JSON shared with Orca's model picker

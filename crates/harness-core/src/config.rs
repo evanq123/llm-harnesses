@@ -63,6 +63,9 @@ pub enum AuthConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EndpointCompat {
+    /// Optional model ID globs for endpoints that omit model type metadata.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exclude_models: Vec<String>,
     #[serde(default)]
     pub prompt_caching: bool,
     #[serde(default)]
@@ -78,6 +81,7 @@ pub struct EndpointCompat {
 impl Default for EndpointCompat {
     fn default() -> Self {
         Self {
+            exclude_models: Vec::new(),
             prompt_caching: false,
             tool_search: false,
             auto_mode_server: false,
@@ -234,7 +238,7 @@ pub struct HarnessOverrideConfig {
     pub python_version: Option<String>,
     #[serde(default)]
     pub node_bin: Option<String>,
-    /// Whether to auto-sync bundled harness extensions (e.g. Pi's `approve-for-me`). Defaults to `true`.
+    /// Whether to auto-sync bundled harness starter configs (e.g. Pi's permission config). Defaults to `true`.
     #[serde(default)]
     pub sync_extensions: Option<bool>,
     #[serde(default)]
@@ -445,7 +449,10 @@ known_max_output_tokens = 65536
 
 [endpoints.local]
 base_url = "http://127.0.0.1:4000/v1"
-wire_api = "responses"
+wire_api = "responses"  # current Codex requires Responses
+# If the gateway serves Messages under a separate prefix, set its root here:
+# anthropic_base_url = "http://127.0.0.1:4000/anthropic"
+# compat.exclude_models = ["*embed*", "*rerank*"]  # optional model ID globs
 # auth = { mode = "auto" }  # auto checks LLM_GATEWAY_API_KEY, key file, then keyless
 # auth = { mode = "none" }
 # auth = { mode = "env", var = "LLM_GATEWAY_API_KEY" }
@@ -453,12 +460,10 @@ wire_api = "responses"
 
 [endpoints.ollama]
 base_url = "http://127.0.0.1:11434/v1"
-wire_api = "chat"
 auth = { mode = "none" }
 
 [endpoints.llamacpp]
 base_url = "http://127.0.0.1:8080/v1"
-wire_api = "chat"
 auth = { mode = "none" }
 
 # Cloud providers are OFF by default everywhere.

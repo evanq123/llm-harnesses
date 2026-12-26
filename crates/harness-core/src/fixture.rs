@@ -29,6 +29,7 @@ pub struct FixtureConfig {
     pub anthropic_read_marker: Option<String>,
     /// Optional extra models advertised on GET /v1/models.
     pub models_payload: Option<Value>,
+    pub metadata: BTreeMap<String, Value>,
 }
 
 impl FixtureConfig {
@@ -39,6 +40,7 @@ impl FixtureConfig {
             anthropic_read_file: None,
             anthropic_read_marker: None,
             models_payload: None,
+            metadata: BTreeMap::new(),
         }
     }
 }
@@ -213,6 +215,10 @@ fn handle_connection(
         headers,
         body: body.clone(),
     });
+
+    if method == "GET" && let Some(payload) = cfg.metadata.get(&path) {
+        return write_json_response(&mut stream, 200, payload);
+    }
 
     if method == "POST" && path == "/v1/chat/completions" {
         let model = body

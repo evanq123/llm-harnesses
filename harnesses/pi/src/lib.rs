@@ -29,29 +29,17 @@ pub const HARNESS_NAME: &str = "pi";
 pub const PI_PROVIDER: &str = "llm-local";
 const PI_PACKAGE: &str = "@earendil-works/pi-coding-agent";
 
-const EMBEDDED_AFM_TS: &str = include_str!("../assets/extensions/approve-for-me.ts");
-const EMBEDDED_AFM_CFG: &str = include_str!("../assets/approve-for-me.config.json");
 const EMBEDDED_PERM_CFG: &str = include_str!("../assets/pi-permission-system.config.json");
 
-/// Sync embedded Pi extensions and seed default configs (without clobbering user edits).
+/// Sync the embedded Pi permission config without clobbering user edits.
 pub fn sync_extensions(home: &Path) -> Result<Vec<PathBuf>> {
     let ext_root = home.join("extensions");
     ensure_private_dir(&ext_root)?;
-    let mut synced = Vec::new();
-
-    let afm_ts = ext_root.join("approve-for-me.ts");
-    if sync_embedded_file(&afm_ts, EMBEDDED_AFM_TS, 0o644, true)? {
-        synced.push(afm_ts);
-    }
-    let afm_cfg = ext_root.join("approve-for-me/config.json");
-    if sync_embedded_file(&afm_cfg, EMBEDDED_AFM_CFG, 0o600, false)? {
-        synced.push(afm_cfg);
-    }
     let perm_cfg = ext_root.join("pi-permission-system/config.json");
     if sync_embedded_file(&perm_cfg, EMBEDDED_PERM_CFG, 0o600, false)? {
-        synced.push(perm_cfg);
+        return Ok(vec![perm_cfg]);
     }
-    Ok(synced)
+    Ok(Vec::new())
 }
 
 pub fn native_selection(home: &Path) -> Option<String> {
@@ -323,7 +311,7 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
         let home = paths.harness_home(HARNESS_NAME);
         let synced = sync_extensions(&home)?;
         if synced.is_empty() {
-            println!("Pi extensions up to date in {}", home.join("extensions").display());
+            println!("Pi permission config already exists in {}", home.join("extensions").display());
         } else {
             for p in synced {
                 println!("synced {}", p.display());

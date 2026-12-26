@@ -8,7 +8,7 @@ use harness_core::paths::HarnessPaths;
 use pi_harness::{build_env, configure, native_selection, PI_PROVIDER};
 
 #[test]
-fn pi_isolates_home_embeds_extensions_and_respects_cloud_opt_in() {
+fn pi_isolates_home_seeds_permissions_and_respects_cloud_opt_in() {
     let tmp = tempfile::tempdir().unwrap();
     let paths = HarnessPaths::from_root(tmp.path());
     let home = paths.harness_home("pi");
@@ -21,11 +21,12 @@ fn pi_isolates_home_embeds_extensions_and_respects_cloud_opt_in() {
     };
 
     configure(&home, std::slice::from_ref(&m), &ep, &CloudPolicy::default(), &paths, true).unwrap();
-    assert!(home.join("extensions/approve-for-me.ts").is_file());
-    assert!(home.join("extensions/approve-for-me/config.json").is_file());
+    assert!(home.join("extensions/pi-permission-system/config.json").is_file());
+    assert!(!home.join("extensions/approve-for-me.ts").exists());
+    assert!(!home.join("extensions/approve-for-me/config.json").exists());
     assert_eq!(native_selection(&home).as_deref(), Some("llama3.3"));
 
-    // Opting out of bundled extensions skips writing approve-for-me.ts.
+    // Opting out of bundled extensions skips writing the permission config.
     let home_no_ext = tmp.path().join("pi-no-ext");
     configure(
         &home_no_ext,
@@ -36,7 +37,7 @@ fn pi_isolates_home_embeds_extensions_and_respects_cloud_opt_in() {
         false,
     )
     .unwrap();
-    assert!(!home_no_ext.join("extensions/approve-for-me.ts").exists());
+    assert!(!home_no_ext.join("extensions/pi-permission-system/config.json").exists());
 
     // Opt in to all cloud providers: PI_OFFLINE is omitted, cloud keys pass through.
     let all_cloud = CloudPolicy::resolve(
@@ -62,4 +63,17 @@ fn pi_isolates_home_embeds_extensions_and_respects_cloud_opt_in() {
     let models_json: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(home.join("models.json")).unwrap()).unwrap();
     assert!(models_json["providers"][PI_PROVIDER]["models"].is_array());
+}
+
+#[test]
+fn sync_preserves_custom_permissions_and_preexisting_extensions() {
+    let home = tempfile::tempdir().unwrap();
+    let perms = home.path().join("extensions/pi-permission-system/config.json");
+    assert_eq!(pi_harness::sync_extensions(home.path()).unwrap(), std::slice::from_ref(&perms));
+    let legacy = home.path().join("extensions/approve-for-me.ts");
+    fs::write(&legacy, "// user extension").unwrap();
+    fs::write(&perms, "{}").unwrap();
+    assert!(pi_harness::sync_extensions(home.path()).unwrap().is_empty());
+    assert_eq!(fs::read_to_string(perms).unwrap(), "{}");
+    assert_eq!(fs::read_to_string(legacy).unwrap(), "// user extension");
 }
