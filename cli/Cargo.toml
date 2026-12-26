@@ -22,3 +22,6 @@ hermes-harness = { path = "../harnesses/hermes" }
 vibe-harness = { path = "../harnesses/vibe" }
 serde_json.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

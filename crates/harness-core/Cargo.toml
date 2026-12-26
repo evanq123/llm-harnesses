@@ -8,6 +8,7 @@ description = "Shared cross-platform core for isolated, endpoint-agnostic LLM co
 [dependencies]
 base64.workspace = true
 directories.workspace = true
+node-semver = "2.2"
 flate2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -21,3 +22,6 @@ zip.workspace = true
 # Use platform trust stores for private gateways on macOS and Windows.
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 ureq = { workspace = true, features = ["native-certs"] }
+
+[dev-dependencies]
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }

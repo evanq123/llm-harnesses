@@ -254,7 +254,7 @@ pub fn download_resumable(url: &str, destination: &Path, expected_size: Option<u
         }
     }
 
-    let agent = download_agent(300);
+    let agent = download_agent(300)?;
     let mut req = agent.get(url);
     if existing > 0 {
         req = req.set("Range", &format!("bytes={existing}-"));
@@ -377,13 +377,11 @@ pub fn npm_package_info(package: &str, version: &str) -> Result<serde_json::Valu
 }
 
 /// Ensure a standalone `npm` binary is available and run `npm install --prefix <stage>`.
-pub fn npm_install_into(stage: &Path, specs: &[String], extra_flags: &[&str]) -> Result<()> {
-    let npm = crate::platform::which("npm")
-        .ok_or_else(|| Error::msg("Node.js and npm are required to install this harness"))?;
+pub fn npm_install_into(runtime: &crate::node::Node, stage: &Path, specs: &[String], extra_flags: &[&str]) -> Result<()> {
     let pkg = serde_json::json!({"name": "llm-harness-install", "private": true});
     write_json_pretty(&stage.join("package.json"), &pkg, 0o600)?;
 
-    let mut cmd = std::process::Command::new(npm);
+    let mut cmd = runtime.npm()?;
     cmd.arg("install")
         .arg("--prefix")
         .arg(stage)

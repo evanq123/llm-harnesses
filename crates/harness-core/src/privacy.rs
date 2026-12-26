@@ -150,6 +150,18 @@ pub const ALWAYS_STRIP_TELEMETRY_EXACT: &[&str] = &[
     "DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS",
 ];
 
+/// Installer subprocesses do not go through the agent environment builder.
+pub fn installer_ca(cmd: &mut std::process::Command, paths: &HarnessPaths, key: &str) -> Result<()> {
+    if std::env::var_os(key).is_none() {
+        let file = if key == "NODE_EXTRA_CA_CERTS" { "local-ca.pem" } else { "ca-bundle.pem" };
+        let path = paths.config_dir.join(file);
+        if path.is_file() {
+            cmd.env(key, std::path::absolute(path)?);
+        }
+    }
+    Ok(())
+}
+
 /// Build a privacy-hardened environment for `harness` honoring `cloud_policy`.
 ///
 /// - Telemetry exporters (`OTEL_*`, vendor analytics) are ALWAYS stripped and disabled.

@@ -18,9 +18,10 @@ use harness_core::installer::{
     activate, create_stage_dir, current_binary, current_receipt, now_secs, npm_install_into,
     npm_package_info, Receipt,
 };
+use harness_core::node::Node;
 use harness_core::paths::HarnessPaths;
 use harness_core::platform::{
-    chmod_executable, current_env, ensure_private_dir, exec_replace, which, write_json_pretty,
+    chmod_executable, current_env, ensure_private_dir, exec_replace, write_json_pretty,
     atomic_write_str, FileLock,
 };
 use harness_core::privacy::build_private_env;
@@ -261,8 +262,7 @@ pub fn build_env(
     Ok(env)
 }
 
-fn validate_candidate(binary: &Path, expected_version: &str, paths: &HarnessPaths) -> Result<()> {
-    let node = which("node").ok_or_else(|| Error::msg("Node.js is required to run DSH"))?;
+fn validate_candidate(runtime: &Node, binary: &Path, expected_version: &str, paths: &HarnessPaths) -> Result<()> {
     let server = FixtureServer::start(FixtureConfig::openai(
         "fixture-model",
         Some("fixture-not-a-secret".into()),
@@ -283,7 +283,7 @@ fn validate_candidate(binary: &Path, expected_version: &str, paths: &HarnessPath
         &ep,
         &CloudPolicy::default(),
     )?;
-    let env = build_env(
+    let mut env = build_env(
         &current_env(),
         &home,
         Some("fixture-not-a-secret"),
@@ -291,7 +291,8 @@ fn validate_candidate(binary: &Path, expected_version: &str, paths: &HarnessPath
         paths,
     )?;
 
-    let ver = Command::new(&node)
+    runtime.apply(&mut env);
+    let ver = Command::new(&runtime.binary)
         .args([binary.to_string_lossy().as_ref(), "--version"])
         .env_clear()
         .envs(&env)
@@ -300,7 +301,7 @@ fn validate_candidate(binary: &Path, expected_version: &str, paths: &HarnessPath
         return Err(Error::msg("DSH candidate reported unexpected version"));
     }
 
-    let headless = Command::new(&node)
+    let headless = Command::new(&runtime.binary)
         .args([binary.to_string_lossy().as_ref(), "headless", "Reply OK."])
         .current_dir(tmp.path())
         .env_clear()
@@ -331,19 +332,19 @@ pub fn install(paths: &HarnessPaths, _cfg: &WorkspaceConfig) -> Result<()> {
             return Ok(());
         }
 
+    let runtime = Node::for_package(&info)?;
     let stage = create_stage_dir(&root)?;
     let spec = format!("{DSH_PACKAGE}@{version}");
     println!("Installing {spec}...");
-    if let Err(err) = npm_install_into(&stage, &[spec], &["--ignore-scripts"]) {
+    if let Err(err) = npm_install_into(&runtime, &stage, &[spec], &["--ignore-scripts"]) {
         let _ = fs::remove_dir_all(&stage);
         return Err(err);
     }
 
     let helper = stage.join(DSH_SPAWN_HELPER_REL);
-    if helper.is_file()
-        && let Some(node) = which("node") {
-            let _ = Command::new(node).arg(&helper).status();
-        }
+    if helper.is_file() {
+        let _ = runtime.command(&runtime.binary).arg(&helper).status();
+    }
 
     let bin = stage.join(DSH_BINARY_REL);
     if !bin.is_file() {
@@ -353,7 +354,7 @@ pub fn install(paths: &HarnessPaths, _cfg: &WorkspaceConfig) -> Result<()> {
     chmod_executable(&bin)?;
 
     println!("Validating DSH against local OpenAI fixture...");
-    if let Err(err) = validate_candidate(&bin, &version, paths) {
+    if let Err(err) = validate_candidate(&runtime, &bin, &version, paths) {
         let _ = fs::remove_dir_all(&stage);
         return Err(err);
     }
@@ -406,17 +407,18 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
     let home = ctx.paths.harness_home(HARNESS_NAME);
     ensure_private_dir(&home)?;
     let bin = current_binary(&ctx.paths.install_root(HARNESS_NAME), HARNESS_NAME)?;
-    let node = which("node").ok_or_else(|| Error::msg("Node.js is required to run DSH"))?;
+    let runtime = Node::installed(&ctx.paths, HARNESS_NAME, DSH_PACKAGE)?;
 
     let passthrough = ctx.flags.passthrough.clone();
     let is_dump = passthrough
         .iter()
         .any(|a| matches!(a.as_str(), "--dump-config" | "--dump-default-config" | "--dump-config-schema"));
     if is_meta_flag(&passthrough) || is_dump || passthrough.first().map(|s| s.as_str()) == Some("plugin") {
-        let env = build_env(&current_env(), &home, None, &ctx.cloud, &ctx.paths)?;
+        let mut env = build_env(&current_env(), &home, None, &ctx.cloud, &ctx.paths)?;
         let mut node_args = vec![bin.display().to_string()];
         node_args.extend(passthrough);
-        return exec_replace(&node, &node_args, &env);
+        runtime.apply(&mut env);
+        return exec_replace(&runtime.binary, &node_args, &env);
     }
 
     let auth = resolve_auth(&ctx.endpoint, &ctx.paths)?;
@@ -466,7 +468,7 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
         &ctx.cloud,
     )?;
 
-    let env = build_env(
+    let mut env = build_env(
         &current_env(),
         &home,
         Some(auth.client_key()),
@@ -475,5 +477,6 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
     )?;
     let mut node_args = vec![bin.display().to_string()];
     node_args.extend(passthrough);
-    exec_replace(&node, &node_args, &env)
+    runtime.apply(&mut env);
+    exec_replace(&runtime.binary, &node_args, &env)
 }

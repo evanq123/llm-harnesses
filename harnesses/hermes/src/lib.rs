@@ -370,7 +370,9 @@ pub fn install(paths: &HarnessPaths, cfg: &WorkspaceConfig) -> Result<()> {
 
     let res = (|| -> Result<()> {
         println!("Cloning Hermes {tag}...");
-        let clone = Command::new(&git)
+        let mut clone_cmd = Command::new(&git);
+        harness_core::privacy::installer_ca(&mut clone_cmd, paths, "GIT_SSL_CAINFO")?;
+        let clone = clone_cmd
             .args([
                 "clone",
                 "--depth",
@@ -390,6 +392,7 @@ pub fn install(paths: &HarnessPaths, cfg: &WorkspaceConfig) -> Result<()> {
             py_ver.unwrap_or("upstream default")
         );
         let mut sync_cmd = Command::new(&uv);
+        harness_core::privacy::installer_ca(&mut sync_cmd, paths, "SSL_CERT_FILE")?;
         sync_cmd
             .args(["sync", "--frozen", "--no-dev", "--extra", "all"])
             .current_dir(&repo_dir)

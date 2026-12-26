@@ -19,10 +19,11 @@ use harness_core::installer::{
     activate, create_stage_dir, current_binary, current_receipt, download_resumable, now_secs,
     sha256_file, sync_embedded_file, Receipt,
 };
+use harness_core::node::Node;
 use harness_core::paths::HarnessPaths;
 use harness_core::platform::{
     chmod_executable, current_env, ensure_private_dir, exec_replace, verify_executable_magic,
-    which, write_json_pretty, FileLock, Platform,
+    write_json_pretty, FileLock, Platform,
 };
 use harness_core::privacy::build_private_env;
 use harness_core::reasoning::{resolve_effort, to_claude_cli_effort};
@@ -575,12 +576,10 @@ pub fn install_acp(paths: &HarnessPaths) -> Result<PathBuf> {
         return Ok(adapter_bin);
     }
 
-    let npm = which("npm")
-        .ok_or_else(|| Error::msg("OpenClaude --acp requires Node.js (>=22) and npm"))?;
     ensure_private_dir(&acp_root)?;
     let staging = tempfile::Builder::new().prefix("stage-").tempdir_in(&acp_root)?;
     fs::write(staging.path().join("package.json"), EMBEDDED_ACP_PKG_JSON)?;
-    let status = Command::new(npm)
+    let status = Node::resolve(">=22")?.npm()?
         .args(["install", "--ignore-scripts", "--no-audit", "--no-fund"])
         .current_dir(staging.path())
         .status()?;
@@ -700,6 +699,7 @@ fn launch_acp(args: &[String]) -> Result<i32> {
     let home = ctx.paths.harness_home(HARNESS_NAME);
     ensure_private_dir(&home)?;
     let executable = current_binary(&ctx.paths.install_root(HARNESS_NAME), HARNESS_NAME)?;
+    let runtime = Node::resolve(">=22")?;
     let adapter = install_acp(&ctx.paths)?;
     let auth = resolve_auth(&ctx.endpoint, &ctx.paths)?;
 
@@ -750,5 +750,6 @@ fn launch_acp(args: &[String]) -> Result<i32> {
         serde_json::to_string(&Value::Object(efforts_map))?,
     );
 
+    runtime.apply(&mut env);
     exec_replace(&adapter, &[], &env)
 }

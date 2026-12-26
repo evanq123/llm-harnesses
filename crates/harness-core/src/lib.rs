@@ -9,6 +9,7 @@ pub mod fixture;
 pub mod flags;
 pub mod http_client;
 pub mod installer;
+pub mod node;
 pub mod paths;
 pub mod platform;
 pub mod privacy;

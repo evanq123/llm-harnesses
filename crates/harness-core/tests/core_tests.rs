@@ -445,10 +445,14 @@ fn optional_ca_files_respect_overrides_and_codex_isolation() {
         ("CODEX_HOME".into(), "unrelated".into()),
         ("CODEX_CA_CERTIFICATE".into(), "existing.pem".into()),
         ("SSL_CERT_FILE".into(), "existing.pem".into()),
+        ("NODE_EXTRA_CA_CERTS".into(), "extra.pem".into()),
+        ("REQUESTS_CA_BUNDLE".into(), "requests.pem".into()),
     ]);
     let env = build("opencodex", &inherited);
     assert_eq!(env["CODEX_CA_CERTIFICATE"], "existing.pem");
     assert_eq!(env["SSL_CERT_FILE"], "existing.pem");
+    assert_eq!(env["NODE_EXTRA_CA_CERTS"], "extra.pem");
+    assert_eq!(env["REQUESTS_CA_BUNDLE"], "requests.pem");
     assert!(!env.contains_key("CODEX_HOME"));
     assert!(!build("pi", &inherited).contains_key("CODEX_CA_CERTIFICATE"));
 }
