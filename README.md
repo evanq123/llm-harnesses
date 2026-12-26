@@ -28,7 +28,7 @@ All 9 harnesses run **unmodified upstream releases** (no forks to maintain). Eve
 ```sh
 llm-harnesses self-update --check
 llm-harnesses self-update
-llm-harnesses self-update --version 0.3.0
+llm-harnesses self-update --version 0.3.1
 llm-harnesses self-rollback
 ```
 
