@@ -12,7 +12,7 @@ use harness_core::contract::{
     build_orca_picker_payload, handle_common_subcommand, select_model, LaunchContext,
 };
 use harness_core::discovery::ModelInfo;
-use harness_core::flags::is_meta_flag;
+use harness_core::flags::{is_meta_flag, parse_wrapper_flags};
 use harness_core::installer::{
     activate, backup_file, create_stage_dir, current_binary, current_receipt, now_secs,
     npm_install_into, npm_package_info, sync_embedded_file, Receipt,
@@ -23,6 +23,7 @@ use harness_core::platform::{
     current_env, ensure_private_dir, exec_replace, write_json_pretty, FileLock,
 };
 use harness_core::privacy::build_private_env;
+use harness_core::reasoning::{resolve_effort, to_thinking_tier};
 use harness_core::{Error, Result};
 use serde_json::{json, Value};
 
@@ -286,6 +287,28 @@ pub fn install(paths: &HarnessPaths, _cfg: &WorkspaceConfig) -> Result<()> {
     Ok(())
 }
 
+fn apply_effort(args: &mut Vec<String>, raw: &str, models: &[ModelInfo], home: &Path) -> Result<()> {
+    // Pi owns --model. Inspect it without removing it from the native CLI.
+    let selected = parse_wrapper_flags(args, true, false)?.model
+        .or_else(|| native_selection(home)).unwrap_or_default();
+    let id = selected.strip_prefix(PI_PROVIDER)
+        .and_then(|s| s.strip_prefix('/')).unwrap_or(&selected);
+    let profile = models.iter().find(|m| m.id == id).and_then(|m| m.reasoning.as_ref());
+    if let Some(level) = resolve_effort(Some(raw), profile, id)? {
+        args.splice(..0, ["--thinking".to_owned(), to_thinking_tier(&level)]);
+    }
+    Ok(())
+}
+
+#[test]
+fn effort_preserves_native_model_and_prompt() {
+    for (level, expected) in [("none", "off"), ("thinking", "high"), ("medium", "medium")] {
+        let mut args = vec!["--model".into(), "vendor/model".into(), "-p".into(), "hello".into()];
+        apply_effort(&mut args, level, &[], Path::new(".")).unwrap();
+        assert_eq!(args, ["--thinking", expected, "--model", "vendor/model", "-p", "hello"]);
+    }
+}
+
 pub fn run(raw_args: &[String]) -> Result<i32> {
     let args = if raw_args.first().map(|s| s.as_str()) == Some("--") {
         &raw_args[1..]
@@ -360,6 +383,9 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
             ];
             next.extend(passthrough);
             passthrough = next;
+        }
+        if let Some(raw) = ctx.flags.effort.as_deref() {
+            apply_effort(&mut passthrough, raw, &models, &home)?;
         }
     } else {
         ensure_private_dir(&home)?;

@@ -27,6 +27,7 @@ use harness_core::platform::{
     write_json_pretty, FileLock, Platform,
 };
 use harness_core::privacy::build_private_env;
+use harness_core::reasoning::resolve_effort;
 use harness_core::{Error, Result};
 use serde_json::{json, Value};
 use toml_edit::{value, DocumentMut, Item, Table};
@@ -419,6 +420,25 @@ pub fn install_acp(paths: &HarnessPaths) -> Result<PathBuf> {
     Ok(adapter_bin)
 }
 
+fn effort_args(requested: Option<&str>, models: &[ModelInfo], selected: &str) -> Result<Vec<String>> {
+    let profile = models.iter().find(|m| m.id == selected).and_then(|m| m.reasoning.as_ref());
+    // Keep the override local to this invocation, including exec resume.
+    Ok(match resolve_effort(requested, profile, selected)? {
+        Some(level) => vec!["-c".into(), format!("model_reasoning_effort={}", value(level))],
+        None => vec![],
+    })
+}
+
+#[test]
+fn effort_override_is_explicit_and_quoted() {
+    assert!(effort_args(None, &[], "model").unwrap().is_empty());
+    for level in ["none", "thinking", "high"] {
+        let args = effort_args(Some(level), &[], "model").unwrap();
+        assert_eq!(args[0], "-c");
+        assert_eq!(args[1], format!(r#"model_reasoning_effort="{level}""#));
+    }
+}
+
 pub fn run(raw_args: &[String]) -> Result<i32> {
     let args = if raw_args.first().map(|s| s.as_str()) == Some("--") {
         &raw_args[1..]
@@ -493,6 +513,7 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
     )?;
 
     let mut final_args = Vec::new();
+    final_args.extend(effort_args(ctx.flags.effort.as_deref(), &models, &selected)?);
     if ctx.flags.model.is_some() || ctx.flags.pick_model {
         final_args.push("--model".into());
         final_args.push(selected);

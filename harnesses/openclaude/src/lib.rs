@@ -594,6 +594,31 @@ pub fn install_acp(paths: &HarnessPaths) -> Result<PathBuf> {
     Ok(adapter_bin)
 }
 
+fn effort_args(level: &str, passthrough: &[String]) -> Vec<String> {
+    let mut args = Vec::new();
+    // Thinking and effort are separate controls. Preserve native settings documents.
+    let settings = passthrough.iter().take_while(|s| s.as_str() != "--")
+        .any(|s| s == "--settings" || s.starts_with("--settings="));
+    if !settings {
+        let enabled = !matches!(level, "none" | "off");
+        args.push("--settings".into());
+        args.push(json!({"alwaysThinkingEnabled": enabled}).to_string());
+    }
+    if let Some(cli_eff) = to_claude_cli_effort(level) {
+        args.push("--effort".into());
+        args.push(cli_eff.into());
+    }
+    args
+}
+
+#[test]
+fn explicit_thinking_is_independent_of_effort() {
+    assert_eq!(effort_args("none", &[]), ["--settings", r#"{"alwaysThinkingEnabled":false}"#]);
+    assert_eq!(effort_args("thinking", &[]),
+        ["--settings", r#"{"alwaysThinkingEnabled":true}"#, "--effort", "high"]);
+    assert_eq!(effort_args("medium", &["--settings=custom.json".into()]), ["--effort", "medium"]);
+}
+
 pub fn run(raw_args: &[String]) -> Result<i32> {
     let args = if raw_args.first().map(|s| s.as_str()) == Some("--") {
         &raw_args[1..]
@@ -684,10 +709,7 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
     let mut final_args = vec!["--plugin-dir".to_string(), plugin_dir.display().to_string()];
     if let Some(ref eff) = resolved_effort {
         env.insert("LLM_ROUTER_EFFORT".into(), eff.clone());
-        if let Some(cli_eff) = to_claude_cli_effort(eff) {
-            final_args.push("--effort".into());
-            final_args.push(cli_eff.into());
-        }
+        final_args.extend(effort_args(eff, &ctx.flags.passthrough));
     }
     final_args.extend(ctx.flags.passthrough.iter().cloned());
 
