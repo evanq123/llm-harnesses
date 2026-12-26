@@ -82,6 +82,15 @@ fn gui_runtime_follows_nvm_and_obeys_package_engines_and_overrides() {
         String::from_utf8(forced.stdout).unwrap().trim(),
         next.join("node").to_str().unwrap()
     );
+    // A version probe can succeed even though /usr/bin/env node would pick another binary.
+    fs::copy(next.join("node"), next.join("node.old")).unwrap();
+    let misnamed = run("dsh")
+        .env("LLM_HARNESS_NODE", next.join("node.old"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert!(!misnamed.status.success());
+    assert!(String::from_utf8_lossy(&misnamed.stderr).contains("LLM_HARNESS_NODE"));
     install(&path, "20.1.0");
     let output = run("dsh")
         .env("LLM_HARNESS_NODE", path.join("node"))

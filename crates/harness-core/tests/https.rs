@@ -45,7 +45,9 @@ fn private_ca() {
         for socket in listener.incoming().flatten() {
             let mut conn = StreamOwned::new(ServerConnection::new(tls.clone()).unwrap(), socket);
             if let Ok(1..) = conn.read(&mut [0; 4096]) {
-                let _=conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}");
+                let _ = conn.write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}",
+                );
                 let _ = conn.flush();
             }
         }

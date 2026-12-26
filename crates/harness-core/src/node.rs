@@ -87,10 +87,13 @@ impl Node {
         let candidates = match explicit("LLM_HARNESS_NODE")? {
             Some(path) => {
                 // npm and installed shims run node by name, including through /usr/bin/env.
-                if !path
-                    .file_stem()
-                    .is_some_and(|s| s.eq_ignore_ascii_case("node"))
-                {
+                #[cfg(windows)]
+                let named_node = path
+                    .file_name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("node.exe"));
+                #[cfg(not(windows))]
+                let named_node = path.file_name().is_some_and(|name| name == "node");
+                if !named_node {
                     return Err(Error::msg(
                         "LLM_HARNESS_NODE must name a node executable (node.exe on Windows); use a stable bin/node symlink",
                     ));
