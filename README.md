@@ -23,6 +23,21 @@ Each crate in [`harnesses/`](harnesses/) builds into its own **standalone native
 
 All 9 harnesses run **unmodified upstream releases** (no forks to maintain). Every `<harness> update` verifies checksums/integrity, validates against a built-in loopback HTTP fixture, and atomically activates the new release while retaining the previous version for instant `<harness> rollback`.
 
+## Updating the wrappers
+
+```sh
+llm-harnesses self-update --check
+llm-harnesses self-update
+llm-harnesses self-update --version 0.3.0
+llm-harnesses self-rollback
+```
+
+Each standalone wrapper also accepts these commands. `self-update` checks GitHub's latest stable release and updates recognized wrapper binaries beside the running executable, including installed aliases and a matching OpenCode mirror. It skips symlinks and unrelated programs. Downloads resume in `.llm-harnesses-updates` beside the executable. The updater checks GitHub's asset size and SHA-256, archive membership and wrapper versions before replacement. Keep this directory for rollback. Close running wrappers on Windows before updating. Use `llm-harnesses update all` to upgrade the underlying agents separately.
+
+An interactive CLI prints a short notice on stderr once per newer stable release, after a command or just before handing off an interactive session. The check runs at most once per day per cache, fails silently offline and skips redirected streams, CI, machine output and ACP. Set `LLM_HARNESSES_NO_UPDATE_CHECK=1` to disable it. Explicit checks always contact GitHub.
+
+**Upgrading from pre-0.3 versions** — Download the matching `llm-harnesses-<target>` archive and `SHA256SUMS` from [GitHub Releases](https://github.com/evanq123/llm-harnesses/releases/latest). Compare its SHA-256 with the entry in the checksum file. Extract to a temporary directory, back up your existing umbrella binary, then place the new one alongside your wrappers and run `llm-harnesses self-update`. For a single standalone installation, bootstrap the matching standalone binary instead. Supported builds cover Linux (glibc) and macOS on x86-64 and ARM64, and Windows on x86-64.
+
 ## Installing a Single Harness
 
 Install just the harness you want via Cargo (or download a single prebuilt binary from GitHub Releases):

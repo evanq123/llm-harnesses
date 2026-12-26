@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "dsh-harness"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "harness-core",
  "serde",
@@ -357,13 +357,14 @@ dependencies = [
 
 [[package]]
 name = "harness-core"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "directories",
  "flate2",
  "node-semver",
  "rcgen",
+ "self-replace",
  "serde",
  "serde_json",
  "sha2",
@@ -382,7 +383,7 @@ checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
 name = "hermes-harness"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "harness-core",
  "serde",
@@ -546,7 +547,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "llm-harnesses"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "dsh-harness",
  "harness-core",
@@ -681,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "omp-harness"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "harness-core",
  "serde",
@@ -698,7 +699,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openclaude-harness"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "harness-core",
  "serde",
@@ -709,7 +710,7 @@ dependencies = [
 
 [[package]]
 name = "opencode-harness"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "harness-core",
  "serde",
@@ -720,7 +721,7 @@ dependencies = [
 
 [[package]]
 name = "opencodex-harness"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "harness-core",
  "serde",
@@ -761,7 +762,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "pi-harness"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "harness-core",
  "serde",
@@ -804,7 +805,7 @@ dependencies = [
 
 [[package]]
 name = "qwencode-harness"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "harness-core",
  "serde",
@@ -968,6 +969,17 @@ checksum = "6ce2691df843ecc5d231c0b14ece2acc3efb62c0a398c7e1d875f3983ce020e3"
 dependencies = [
  "core-foundation-sys",
  "libc",
+]
+
+[[package]]
+name = "self-replace"
+version = "1.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "609c5606d9d357b26e4ee1a7a01beac396628d0fa01ebbade2a09cefb88e65af"
+dependencies = [
+ "fastrand",
+ "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1348,7 +1360,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vibe-harness"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "harness-core",
  "serde",

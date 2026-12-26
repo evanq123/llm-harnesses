@@ -17,14 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --workspace
+      - run: cargo test --locked --workspace
 
   release-binaries:
     name: Build (${{ matrix.target }})
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test
-    permissions:
-      contents: write
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -32,38 +30,51 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            ext: ""
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            ext: ""
           - os: macos-latest
             target: aarch64-apple-darwin
-            ext: ""
           - os: macos-15-intel
             target: x86_64-apple-darwin
-            ext: ""
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            ext: ".exe"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - run: cargo build --release --workspace --target ${{ matrix.target }}
-      - name: Package standalone per-harness binaries
-        shell: bash
-        run: |
-          mkdir -p dist
-          BINS=(llm-harnesses openclaude opencodex opencode opencode2 qwencode qwen pi omp dsh dsh-web hermes vibe vibe-acp)
-          for bin in "${BINS[@]}"; do
-            src="target/${{ matrix.target }}/release/${bin}${{ matrix.ext }}"
-            if [ "${{ matrix.ext }}" = ".exe" ]; then
-              7z a "dist/${bin}-${{ matrix.target }}.zip" "$src"
-            else
-              tar -C "target/${{ matrix.target }}/release" -czf "dist/${bin}-${{ matrix.target }}.tar.gz" "${bin}"
-            fi
-          done
-      - uses: softprops/action-gh-release@v2
+      - run: cargo build --locked --release --workspace --target ${{ matrix.target }}
+      - uses: actions/setup-python@v5
         with:
-          files: dist/*
+          python-version: "3.12"
+      - name: Verify wrapper versions and package binaries
+        run: python scripts/package-release.py ${{ matrix.target }} target/${{ matrix.target }}/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wrappers-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: release-binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wrappers-*
+          merge-multiple: true
+          path: dist
+      - name: Verify all bundles and write release manifest
+        run: |
+          python3 scripts/package-release.py manifest "$GITHUB_REF_NAME"
+          (cd dist && sha256sum -c SHA256SUMS)
+      - name: Publish complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes dist/*
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

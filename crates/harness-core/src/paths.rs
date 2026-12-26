@@ -188,7 +188,7 @@ impl HarnessPaths {
     }
 }
 
-fn user_home_dir() -> PathBuf {
+pub(crate) fn user_home_dir() -> PathBuf {
     UserDirs::new()
         .map(|u| u.home_dir().to_path_buf())
         .unwrap_or_else(|| PathBuf::from("."))

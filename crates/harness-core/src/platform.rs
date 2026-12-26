@@ -469,6 +469,7 @@ pub fn exec_replace(
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
+        let _ = crate::updates::notice();
         let err = cmd.exec();
         Err(Error::msg(format!(
             "Failed to execute {}: {err}",

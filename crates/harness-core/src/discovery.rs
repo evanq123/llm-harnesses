@@ -412,10 +412,20 @@ fn normalize_http_model(
         .map(|s| s.to_string())
         .or_else(|| cached.and_then(|c| c.upstream_id.clone()));
 
-    let available = item
-        .get("available")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(true);
+    // Listing a registered deployment does not prove that its backend recovered.
+    let mut available = None;
+    for source in [Some(item), meta, caps].into_iter().flatten() {
+        if source.get("stale").and_then(Value::as_bool) == Some(true)
+            || source.get("available").and_then(Value::as_bool) == Some(false)
+        {
+            available = Some(false);
+            break;
+        }
+        if source.get("available").and_then(Value::as_bool) == Some(true) {
+            available = Some(true);
+        }
+    }
+    let available = available.or_else(|| cached.map(|m| m.available)).unwrap_or(true);
 
     ModelInfo {
         id: id.to_string(),
@@ -472,5 +482,27 @@ pub fn apply_overrides(model: &mut ModelInfo, overrides: &[ModelOverrideRule]) {
         if let Some(ref s) = rule.sampling_defaults {
             model.sampling_defaults = Some(s.clone());
         }
+    }
+}
+
+#[cfg(test)]
+mod availability_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn registry_is_not_a_health_check() {
+        let resolve = |row: Value, info: Value, cache: Option<&ModelInfo>| {
+            normalize_http_model("model", &row, Some(&json!({"model_info":info})),
+                                 cache, None, &ModelDefaults::default())
+        };
+        let live = resolve(json!({}), json!({}), None);
+        assert!(live.is_available_generation());
+        let down = resolve(json!({}), json!({"stale":true,"available":false}), Some(&live));
+        assert!(!down.is_available_generation());
+        assert!(!resolve(json!({}), json!({}), Some(&down)).available);
+        assert!(!resolve(json!({"available":true}), json!({"stale":true}), None).available);
+        assert!(!resolve(json!({"available":false}), json!({"available":true}), None).available);
+        assert!(resolve(json!({}), json!({"available":true,"stale":false}), Some(&down)).available);
     }
 }

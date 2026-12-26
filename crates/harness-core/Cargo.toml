@@ -23,5 +23,8 @@ zip.workspace = true
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 ureq = { workspace = true, features = ["native-certs"] }
 
+[target."cfg(windows)".dependencies]
+self-replace = "1"
+
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }

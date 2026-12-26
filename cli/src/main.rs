@@ -48,6 +48,8 @@ fn print_help() {
          \tllm-harnesses config show\n\
          \tllm-harnesses catalog [--refresh] [--endpoint NAME] [--base-url URL]\n\
          \tllm-harnesses install <all|HARNESS>\n\
+         \tllm-harnesses self-update [--check | --version VERSION]\n\
+         \tllm-harnesses self-rollback\n\
          \tllm-harnesses update <all|HARNESS>\n\
          \tllm-harnesses rollback <HARNESS>\n\
          \tllm-harnesses launch <HARNESS> [ARGS...]\n\

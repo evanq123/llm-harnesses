@@ -14,6 +14,7 @@ pub mod paths;
 pub mod platform;
 pub mod privacy;
 pub mod reasoning;
+mod updates;
 
 use std::fmt;
 
@@ -62,7 +63,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 /// Write a concise error message to stderr and return exit code 1.
 pub fn run_main(f: impl FnOnce() -> Result<i32>) -> ! {
-    match f() {
+    match updates::run(f) {
         Ok(code) => std::process::exit(code),
         Err(err) => {
             eprintln!("error: {err}");
