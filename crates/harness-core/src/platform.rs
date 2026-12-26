@@ -403,26 +403,23 @@ pub fn which(name: &str) -> Option<PathBuf> {
         return candidate.is_file().then(|| candidate.to_path_buf());
     }
     let path_var = std::env::var_os("PATH")?;
+    std::env::split_paths(&path_var).find_map(|dir| executable_in(&dir, name))
+}
+
+pub(crate) fn executable_in(dir: &Path, name: &str) -> Option<PathBuf> {
     #[cfg(windows)]
     let exts = std::env::var("PATHEXT")
         .ok()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".into());
 
-    for dir in std::env::split_paths(&path_var) {
-        #[cfg(windows)]
-        if let Some(found) = windows_executable(&dir, name, &exts) {
-            return Some(found);
-        }
-        #[cfg(not(windows))]
-        {
-            let direct = dir.join(name);
-            if is_executable_file(&direct) {
-                return Some(direct);
-            }
-        }
+    #[cfg(windows)]
+    { windows_executable(dir, name, &exts) }
+    #[cfg(not(windows))]
+    {
+        let direct = dir.join(name);
+        is_executable_file(&direct).then_some(direct)
     }
-    None
 }
 
 // Extensionless shims next to npm.cmd can be Unix scripts.

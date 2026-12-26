@@ -17,9 +17,10 @@ use harness_core::installer::{
     activate, backup_file, create_stage_dir, current_binary, current_receipt, now_secs,
     npm_install_into, npm_package_info, sync_embedded_file, Receipt,
 };
+use harness_core::node::Node;
 use harness_core::paths::HarnessPaths;
 use harness_core::platform::{
-    current_env, ensure_private_dir, exec_replace, which, write_json_pretty, FileLock,
+    current_env, ensure_private_dir, exec_replace, write_json_pretty, FileLock,
 };
 use harness_core::privacy::build_private_env;
 use harness_core::{Error, Result};
@@ -232,10 +233,11 @@ pub fn install(paths: &HarnessPaths, _cfg: &WorkspaceConfig) -> Result<()> {
             return Ok(());
         }
 
+    let runtime = Node::for_package(&info)?;
     let stage = create_stage_dir(&root)?;
     let spec = format!("{PI_PACKAGE}@{version}");
     println!("Installing {spec}...");
-    if let Err(err) = npm_install_into(&stage, std::slice::from_ref(&spec), &["--install-strategy=nested"]) {
+    if let Err(err) = npm_install_into(&runtime, &stage, std::slice::from_ref(&spec), &["--install-strategy=nested"]) {
         let _ = fs::remove_dir_all(&stage);
         return Err(err);
     }
@@ -247,16 +249,16 @@ pub fn install(paths: &HarnessPaths, _cfg: &WorkspaceConfig) -> Result<()> {
         return Err(Error::msg(format!("Pi install missing {rel_bin}")));
     }
 
-    let node = which("node").ok_or_else(|| Error::msg("Node.js is required to run Pi"))?;
     let tmp = tempfile::Builder::new().prefix("pi-check-").tempdir()?;
-    let check_env = build_env(
+    let mut check_env = build_env(
         &current_env(),
         tmp.path(),
         "fixture-key",
         &CloudPolicy::default(),
         paths,
     )?;
-    let out = Command::new(&node)
+    runtime.apply(&mut check_env);
+    let out = Command::new(&runtime.binary)
         .args([bin.to_string_lossy().as_ref(), "--version"])
         .env_clear()
         .envs(&check_env)
@@ -327,7 +329,7 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
     let ctx = LaunchContext::load(HARNESS_NAME, args, false, false)?;
     let home = ctx.paths.harness_home(HARNESS_NAME);
     let cli_js = current_binary(&ctx.paths.install_root(HARNESS_NAME), HARNESS_NAME)?;
-    let node = which("node").ok_or_else(|| Error::msg("Node.js is required to run Pi"))?;
+    let runtime = Node::installed(&ctx.paths, HARNESS_NAME, PI_PACKAGE)?;
     let auth = resolve_auth(&ctx.endpoint, &ctx.paths)?;
 
     let mut passthrough = ctx.flags.passthrough.clone();
@@ -363,7 +365,7 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
         ensure_private_dir(&home)?;
     }
 
-    let env = build_env(
+    let mut env = build_env(
         &current_env(),
         &home,
         auth.client_key(),
@@ -373,5 +375,6 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
 
     let mut node_args = vec![cli_js.display().to_string()];
     node_args.extend(passthrough);
-    exec_replace(&node, &node_args, &env)
+    runtime.apply(&mut env);
+    exec_replace(&runtime.binary, &node_args, &env)
 }

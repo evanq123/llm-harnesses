@@ -107,6 +107,12 @@ Each harness uses its standard home directory so your existing configs, extensio
 
 Versioned upstream binaries live under the platform data dir (`~/.local/share/llm-harnesses/installations/<harness>` on Linux, `~/Library/Application Support/llm-harnesses/installations/<harness>` on macOS, `%LOCALAPPDATA%\llm-harnesses\installations\<harness>` on Windows). Set `LLM_HARNESS_HOME=/path` at any time if you want fully portable, self-contained homes for all harnesses.
 
+### Node for Finder and terminal launches
+
+A GUI launcher can omit versioned NVM directories from PATH. Each Node-backed invocation checks the installed package's `engines.node` range (Node 22+ for the OpenClaude and OpenCodex adapters). Installations check registry metadata before npm runs. The wrapper tries compatible absolute PATH entries in order, then on macOS the standard Apple silicon and Intel Homebrew bin directories, then installed versions under `~/.nvm/versions/node` newest first. Setting `NVM_DIR` selects another NVM root and checks it before Homebrew. No shell startup files run. The chosen bin directory leads the child PATH, including for cached ACP launchers.
+
+For an explicit choice set `LLM_HARNESS_NODE` to a stable path ending in `node` (`node.exe` on Windows) and optionally `LLM_HARNESS_NPM` to npm. An invalid override stops that operation. npm is needed for installation, with the matching sibling preferred by default. Native commands, `list` and model discovery work without Node. If startup reports an incompatible engine range, install a Node version satisfying that range or clear a stale override.
+
 ## Opt-In Cloud Providers (Local-Only by Default)
 
 By default (`[cloud] mode = "none"`), all harnesses strip cloud vendor API keys and disable built-in cloud catalogs so only your configured local endpoint is reachable. **Vendor telemetry (`OTEL_*`, analytics, auto-updaters) is always disabled**, even when cloud providers are opted in.

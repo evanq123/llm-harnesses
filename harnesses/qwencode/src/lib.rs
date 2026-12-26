@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 use harness_core::auth::resolve_auth;
 use harness_core::cloud::CloudPolicy;
@@ -17,6 +16,7 @@ use harness_core::installer::{
     activate, backup_file, create_stage_dir, current_binary, current_receipt, now_secs,
     npm_install_into, npm_package_info, Receipt,
 };
+use harness_core::node::Node;
 use harness_core::paths::HarnessPaths;
 use harness_core::platform::{
     current_env, ensure_private_dir, exec_replace, write_json_pretty, FileLock,
@@ -241,10 +241,11 @@ pub fn install(paths: &HarnessPaths, _cfg: &WorkspaceConfig) -> Result<()> {
             return Ok(());
         }
 
+    let runtime = Node::for_package(&info)?;
     let stage = create_stage_dir(&root)?;
     let spec = format!("{QWEN_PACKAGE}@{version}");
     println!("Installing {spec}...");
-    if let Err(err) = npm_install_into(&stage, std::slice::from_ref(&spec), &[]) {
+    if let Err(err) = npm_install_into(&runtime, &stage, std::slice::from_ref(&spec), &[]) {
         let _ = fs::remove_dir_all(&stage);
         return Err(err);
     }
@@ -255,7 +256,7 @@ pub fn install(paths: &HarnessPaths, _cfg: &WorkspaceConfig) -> Result<()> {
         "node_modules/.bin/qwen"
     };
     let bin = stage.join(rel_bin);
-    let check = Command::new(&bin).arg("--help").output()?;
+    let check = runtime.command(&bin).arg("--help").output()?;
     if !check.status.success() {
         let _ = fs::remove_dir_all(&stage);
         return Err(Error::msg("QwenCode --help verification failed"));
@@ -309,10 +310,11 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
     let home = ctx.paths.harness_home(HARNESS_NAME);
     ensure_private_dir(&home)?;
     let executable = current_binary(&ctx.paths.install_root(HARNESS_NAME), HARNESS_NAME)?;
+    let runtime = Node::installed(&ctx.paths, HARNESS_NAME, QWEN_PACKAGE)?;
     let auth = resolve_auth(&ctx.endpoint, &ctx.paths)?;
 
     if is_meta_flag(&ctx.flags.passthrough) {
-        let env = build_env(
+        let mut env = build_env(
             &current_env(),
             &home,
             &ctx.endpoint,
@@ -320,6 +322,7 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
             &ctx.cloud,
             &ctx.paths,
         )?;
+        runtime.apply(&mut env);
         return exec_replace(&executable, &ctx.flags.passthrough, &env);
     }
 
@@ -358,7 +361,7 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
         &ctx.paths,
     )?;
 
-    let env = build_env(
+    let mut env = build_env(
         &current_env(),
         &home,
         &ctx.endpoint,
@@ -374,5 +377,6 @@ pub fn run(raw_args: &[String]) -> Result<i32> {
     }
     final_args.extend(ctx.flags.passthrough.iter().cloned());
 
+    runtime.apply(&mut env);
     exec_replace(&executable, &final_args, &env)
 }

@@ -8,6 +8,7 @@ description = "Shared cross-platform core for isolated, endpoint-agnostic LLM co
 [dependencies]
 base64.workspace = true
 directories.workspace = true
+node-semver = "2.2"
 flate2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
