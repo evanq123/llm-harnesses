@@ -40,14 +40,11 @@ pub fn ensure_router_plugin(paths: &HarnessPaths) -> Result<PathBuf> {
     Ok(dir)
 }
 
-pub fn file_uri(path: &Path) -> String {
-    let abs = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let s = abs.to_string_lossy().replace('\\', "/");
-    if s.starts_with('/') {
-        format!("file://{s}")
-    } else {
-        format!("file:///{s}")
-    }
+pub fn file_uri(path: &Path) -> Result<String> {
+    let absolute = std::path::absolute(path)?;
+    url::Url::from_file_path(&absolute)
+        .map(String::from)
+        .map_err(|_| Error::msg(format!("Invalid plugin path: {}", path.display())))
 }
 
 pub fn configure(
@@ -76,7 +73,7 @@ pub fn configure(
     if let Some(cat) = catalog_file_override {
         plugin_opts.insert("catalogFile".into(), json!(cat.display().to_string()));
     }
-    let plugin_uri = file_uri(plugin_dir);
+    let plugin_uri = file_uri(plugin_dir)?;
     let entry = json!({
         "package": plugin_uri,
         "options": Value::Object(plugin_opts),

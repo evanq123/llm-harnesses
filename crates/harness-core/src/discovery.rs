@@ -199,15 +199,21 @@ pub fn discover_catalog(
     force_refresh: bool,
 ) -> Result<Catalog> {
     let url = endpoint.normalized_base_url();
-    let published = read_matching_catalog_file(endpoint, paths, overrides);
-    let cached = published
-        .clone()
+    let cached = read_matching_catalog_file(endpoint, paths, overrides)
         .or_else(|| read_endpoint_cache(endpoint, paths, overrides));
 
-    if !force_refresh
-        && let Some(c) = cached.clone() {
-            return Ok(c);
-        }
+    // Keep the cache complete so changing filters also works offline.
+    let filtered = |mut catalog: Catalog| {
+        catalog.models.retain(|model| {
+            !endpoint.compat.exclude_models.iter().any(|pattern| {
+                crate::config::glob_match(pattern, &model.id)
+            })
+        });
+        catalog
+    };
+    if !force_refresh && let Some(catalog) = cached {
+        return Ok(filtered(catalog));
+    }
 
     let cached_by_id: BTreeMap<String, ModelInfo> = cached
         .as_ref()
@@ -233,14 +239,25 @@ pub fn discover_catalog(
 
         // Best-effort optional enrichers (LiteLLM /model/info, llama.cpp /props).
         let mut litellm_info: BTreeMap<String, Value> = BTreeMap::new();
-        if let Ok(resp) = get_json(&format!("{root_base}/model/info"), bearer, timeout.min(2))
-            && let Some(arr) = resp.get("data").and_then(|v| v.as_array()) {
-                for row in arr {
-                    if let Some(name) = row.get("model_name").and_then(|v| v.as_str()) {
-                        litellm_info.insert(name.to_string(), row.clone());
-                    }
+        let legacy_base = (root_base != url).then_some(root_base);
+        for base in std::iter::once(url.as_str()).chain(legacy_base) {
+            let Ok(resp) = get_json(&format!("{base}/model/info"), bearer, timeout.min(2)) else {
+                continue;
+            };
+            let Some(info) = resp.get("data").and_then(Value::as_array) else {
+                continue;
+            };
+            for row in info {
+                if let Some(name) = row.get("model_name").and_then(Value::as_str)
+                    && row.get("model_info").is_some_and(Value::is_object)
+                {
+                    litellm_info.insert(name.to_string(), row.clone());
                 }
             }
+            if !litellm_info.is_empty() {
+                break;
+            }
+        }
 
         let llamacpp_ctx: Option<u64> = get_json(&format!("{root_base}/props"), bearer, timeout.min(2))
             .ok()
@@ -280,10 +297,10 @@ pub fn discover_catalog(
     })();
 
     match live_result {
-        Ok(cat) => Ok(cat),
+        Ok(cat) => Ok(filtered(cat)),
         Err(err) => {
             if let Some(fallback) = cached {
-                Ok(fallback)
+                Ok(filtered(fallback))
             } else {
                 Err(Error::msg(format!(
                     "Cannot discover models from {} ({err}). Check endpoint URL or pass --model with --allow-unknown-model.",

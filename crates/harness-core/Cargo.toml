@@ -17,3 +17,7 @@ tempfile.workspace = true
 toml.workspace = true
 ureq.workspace = true
 zip.workspace = true
+
+# Use platform trust stores for private gateways on macOS and Windows.
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+ureq = { workspace = true, features = ["native-certs"] }

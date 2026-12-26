@@ -186,6 +186,26 @@ pub fn build_private_env(
         env.insert(k, v);
     }
 
+    // Only restore the Codex certificate setting across the CODEX_ isolation boundary.
+    for (key, file) in [
+        ("NODE_EXTRA_CA_CERTS", "local-ca.pem"),
+        ("SSL_CERT_FILE", "ca-bundle.pem"),
+        ("REQUESTS_CA_BUNDLE", "ca-bundle.pem"),
+        ("CODEX_CA_CERTIFICATE", "ca-bundle.pem"),
+    ] {
+        if key == "CODEX_CA_CERTIFICATE" && harness != "opencodex" {
+            continue;
+        }
+        if let Some(value) = inherited.get(key) {
+            env.insert(key.to_owned(), value.clone());
+        } else {
+            let path = paths.config_dir.join(file);
+            if path.is_file() {
+                env.insert(key.to_owned(), std::path::absolute(path)?.display().to_string());
+            }
+        }
+    }
+
     // Always apply telemetry opt-outs.
     for (k, v) in COMMON_TELEMETRY_ENV {
         env.insert((*k).to_string(), (*v).to_string());

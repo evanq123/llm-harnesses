@@ -404,31 +404,43 @@ pub fn which(name: &str) -> Option<PathBuf> {
     }
     let path_var = std::env::var_os("PATH")?;
     #[cfg(windows)]
-    let exts: Vec<String> = std::env::var("PATHEXT")
-        .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into())
-        .split(';')
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_ascii_lowercase())
-        .collect();
+    let exts = std::env::var("PATHEXT")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".into());
 
     for dir in std::env::split_paths(&path_var) {
-        let direct = dir.join(name);
-        if is_executable_file(&direct) {
-            return Some(direct);
-        }
         #[cfg(windows)]
+        if let Some(found) = windows_executable(&dir, name, &exts) {
+            return Some(found);
+        }
+        #[cfg(not(windows))]
         {
-            for ext in &exts {
-                let with_ext = dir.join(format!("{name}{ext}"));
-                if with_ext.is_file() {
-                    return Some(with_ext);
-                }
+            let direct = dir.join(name);
+            if is_executable_file(&direct) {
+                return Some(direct);
             }
         }
     }
     None
 }
 
+// Extensionless shims next to npm.cmd can be Unix scripts.
+#[cfg(any(windows, test))]
+fn windows_executable(dir: &Path, name: &str, pathext: &str) -> Option<PathBuf> {
+    if Path::new(name).extension().is_some() {
+        let direct = dir.join(name);
+        return direct.is_file().then_some(direct);
+    }
+    pathext
+        .split(';')
+        .map(str::trim)
+        .filter(|ext| ext.starts_with('.') && ext.len() > 1)
+        .map(|ext| dir.join(format!("{name}{}", ext.to_ascii_lowercase())))
+        .find(|path| path.is_file())
+}
+
+#[cfg(not(windows))]
 fn is_executable_file(path: &Path) -> bool {
     if !path.is_file() {
         return false;
@@ -497,4 +509,23 @@ pub fn expand_tilde(raw: &str) -> PathBuf {
             return home;
         }
     PathBuf::from(raw)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_lookup_skips_shell_shims_and_respects_pathext() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        for file in ["npm", "npm.cmd", "npm.exe"] {
+            fs::write(dir.join(file), "").unwrap();
+        }
+        let find = |name, exts| windows_executable(dir, name, exts);
+        assert_eq!(find("npm", ".CMD;.EXE"), Some(dir.join("npm.cmd")));
+        assert_eq!(find("npm", ".EXE;.CMD"), Some(dir.join("npm.exe")));
+        assert_eq!(find("npm.exe", ".CMD"), Some(dir.join("npm.exe")));
+        assert_eq!(find("npm", ".BAT"), None);
+    }
 }
